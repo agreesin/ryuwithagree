@@ -25,6 +25,7 @@ const FCM_VAPID_KEY =
   "BMwoxyNkaOfECoLOtTqhnVp76x2U3_7FgE4b08fKPSKxDxQ-EKCJb2z7cMaPjWNtjIPHXBaYbUhHLL1p0Gc1KNo";
 const PUSH_PROXY_URL = "https://silent-mud-06b5.ehd8109.workers.dev";
 const MAX_STORED_READ_IDS = 300;
+const MAX_NOTIFICATION_ITEMS = 100;
 
 const toastContainer = document.getElementById("toast-container");
 const notifBellBtn = document.getElementById("notif-bell-btn");
@@ -56,13 +57,19 @@ let fcmMessaging = null;
 let swRegistration = null;
 let fcmInitPromise = null;
 
-// UID별 읽은 알림 ID 관리
+// UID별 읽은 알림 ID 및 전체 읽음 기준 시각 관리
 let loadedReadUid = null;
 let readNotificationIds = new Set();
+let readAllTimestamp = 0;
 
 function getReadStorageKey() {
   const uid = getCurrentUser()?.uid;
   return uid ? `diary_read_notification_ids_${uid}` : "diary_read_notification_ids";
+}
+
+function getReadAllTsStorageKey() {
+  const uid = getCurrentUser()?.uid;
+  return uid ? `diary_read_all_notif_ts_${uid}` : "diary_read_all_notif_ts";
 }
 
 function ensureReadIdsLoaded() {
@@ -76,6 +83,13 @@ function ensureReadIdsLoaded() {
     readNotificationIds = saved ? new Set(JSON.parse(saved)) : new Set();
   } catch {
     readNotificationIds = new Set();
+  }
+  try {
+    const savedTs = localStorage.getItem(getReadAllTsStorageKey());
+    const parsedTs = Number(savedTs);
+    readAllTimestamp = Number.isFinite(parsedTs) && parsedTs > 0 ? parsedTs : 0;
+  } catch {
+    readAllTimestamp = 0;
   }
 }
 
@@ -92,6 +106,21 @@ function saveReadNotificationIds() {
   }
 }
 
+function saveReadAllTimestamp() {
+  try {
+    localStorage.setItem(getReadAllTsStorageKey(), String(readAllTimestamp));
+  } catch {
+    // LocalStorage 제한 안전 무시
+  }
+}
+
+function isNotificationRead(item) {
+  if (!item) return true;
+  if (readNotificationIds.has(item.id)) return true;
+  if (readAllTimestamp > 0 && (item.createdAt || 0) <= readAllTimestamp) return true;
+  return false;
+}
+
 /**
  * 로그아웃 시 알림 내부 상태 초기화
  */
@@ -106,6 +135,7 @@ export function resetNotifyState() {
   cachedQuestionDocs = [];
   loadedReadUid = null;
   readNotificationIds = new Set();
+  readAllTimestamp = 0;
   stopTitleBlink();
   if (notifDropdown) notifDropdown.hidden = true;
   if (notifBadge) notifBadge.hidden = true;
@@ -621,13 +651,13 @@ function getNotificationItems(entries = cachedEntries) {
   }
 
   items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-  return items;
+  return items.slice(0, MAX_NOTIFICATION_ITEMS);
 }
 
 function updateNotificationBadge() {
   ensureReadIdsLoaded();
   const items = getNotificationItems();
-  const unreadItems = items.filter((item) => !readNotificationIds.has(item.id));
+  const unreadItems = items.filter((item) => !isNotificationRead(item));
   unreadCount = unreadItems.length;
 
   if (notifBadge) {
@@ -665,7 +695,7 @@ function renderNotificationDropdown() {
   notifEmpty.hidden = true;
 
   for (const item of items) {
-    const isUnread = !readNotificationIds.has(item.id);
+    const isUnread = !isNotificationRead(item);
 
     const li = document.createElement("li");
     li.className = `notif-item ${isUnread ? "unread" : "read"}`;
@@ -756,8 +786,14 @@ function scrollToNotificationTarget(item) {
 function markAllNotificationsAsRead() {
   ensureReadIdsLoaded();
   const items = getNotificationItems();
-  items.forEach((item) => readNotificationIds.add(item.id));
+  const maxItemTs = items.reduce((max, item) => Math.max(max, item.createdAt || 0), 0);
+  readAllTimestamp = Math.max(readAllTimestamp, Date.now(), maxItemTs);
+  saveReadAllTimestamp();
+
+  // 현재 표시 범위 내 ID만 깔끔하게 유지 (이전 알림은 readAllTimestamp로 영구 읽음 처리)
+  readNotificationIds = new Set(items.map((item) => item.id));
   saveReadNotificationIds();
+
   updateNotificationBadge();
   renderNotificationDropdown();
   showToastNotification("모든 알림을 읽음 처리했습니다. ✨", "💌");

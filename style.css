@@ -7841,4 +7841,191 @@ body {
     height: 30px;
     font-size: 0.96rem;
   }
+
+  .dday-quick-add-btn {
+    padding: 4px 8px;
+    font-size: 0.68rem;
+  }
+}
+
+/* =========================================================
+   22. D-Day 모달 상단 빠른 추가 버튼 & 지난 일정 접기/펼치기
+   ========================================================= */
+.dday-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.dday-quick-add-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #f5b8c2;
+  background: #fff5f7;
+  color: #d45665;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+.dday-quick-add-btn:hover {
+  background: #ffe6eb;
+  border-color: #e66d7b;
+}
+
+.dday-quick-add-btn:active {
+  transform: scale(0.97);
+}
+
+.dday-add-form {
+  scroll-margin-top: 58px;
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.dday-add-form.dday-form-highlight {
+  border-color: #e66d7b;
+  box-shadow: 0 0 0 3px rgba(230, 109, 123, 0.22);
+}
+
+.dday-past-section {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dday-past-toggle-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px dashed #edd3d8;
+  background: #faf6f7;
+  color: #7c6b70;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.dday-past-toggle-btn:hover {
+  background: #fff3f5;
+  border-color: #f3b9c4;
+  color: #c84c5c;
+}
+
+.dday-past-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.dday-past-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f0e2e5;
+  color: #6e5a60;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dday-past-toggle-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dday-past-chevron {
+  display: inline-block;
+  font-size: 0.85rem;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+
+.dday-past-toggle-btn.expanded .dday-past-chevron {
+  transform: rotate(180deg);
+}
+
+.dday-past-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dday-past-list[hidden] {
+  display: none;
+}
+
+.dday-card-item.past-item {
+  opacity: 0.82;
+  background: #fcfafb;
+  border-color: #f0e6e8;
+}
+
+.dday-card-item.past-item:hover {
+  opacity: 1;
+}
+
+.dday-card-calc.past-calc {
+  color: #8c7e82;
+  font-size: 0.86rem;
+}
+
+[data-theme="dark"] .dday-quick-add-btn {
+  background: var(--surface-soft);
+  border-color: #6f3f52;
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .dday-quick-add-btn:hover {
+  background: #3d2430;
+  border-color: var(--primary-color);
+}
+
+[data-theme="dark"] .dday-past-toggle-btn {
+  background: #211a1e;
+  border-color: #4a3640;
+  color: var(--text-muted);
+}
+
+[data-theme="dark"] .dday-past-toggle-btn:hover {
+  background: var(--surface-soft);
+  border-color: #6f3f52;
+  color: var(--primary-text);
+}
+
+[data-theme="dark"] .dday-past-count {
+  background: #33262d;
+  color: #d6c3ca;
+}
+
+[data-theme="dark"] .dday-card-item.past-item {
+  background: #1f191d;
+  border-color: #362a31;
+}
+
+[data-theme="dark"] .dday-card-calc.past-calc {
+  color: #a9979e;
+}
+
+[data-theme="dark"] .dday-add-form.dday-form-highlight {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px rgba(242, 139, 154, 0.25);
 }

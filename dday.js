@@ -39,6 +39,7 @@ const ddayBadgeText = document.getElementById("dday-badge-text");
 // 기념일 모달 요소
 const ddayModal = document.getElementById("dday-modal");
 const ddayCloseBtn = document.getElementById("dday-close-btn");
+const ddayQuickAddBtn = document.getElementById("dday-quick-add-btn");
 const ddayList = document.getElementById("dday-list");
 const ddayEmptyText = document.getElementById("dday-empty-text");
 
@@ -53,6 +54,8 @@ const ddayIconBtns = document.querySelectorAll(".dday-icon-btn");
 let currentDdayConfig = { mainId: null, items: [] };
 let selectedIcon = "💖";
 let editingDdayId = null;
+let isPastEventsExpanded = false;
+let highlightFormTimer = null;
 
 export function getCurrentDdayItems() {
   return currentDdayConfig.items || [];
@@ -342,6 +345,133 @@ function updateHeaderBadge() {
   ddayBadgeBtn.title = `${mainItem.title} (${mainItem.date}) ${ddayText} - 클릭하여 전체 목록 보기`;
 }
 
+function createDdayCardElement(item, info, { isMain, isPastEvent }) {
+  const { ddayText, tagLabel, tagClass, milestoneHint, isToday } = info;
+
+  const card = document.createElement("div");
+  card.className = `dday-card-item ${isMain ? "main-item" : ""} ${isToday ? "today-item" : ""} ${isPastEvent ? "past-item" : ""}`.trim();
+
+  const safeTitle = escapeHtml(item.title);
+  const safeDate = escapeHtml(item.date);
+  const safeTagLabel = escapeHtml(tagLabel);
+  const safeHint = escapeHtml(milestoneHint);
+  const safeDdayText = escapeHtml(ddayText);
+  const safeId = escapeHtml(item.id);
+
+  card.innerHTML = `
+      <div class="dday-card-left">
+        <div class="dday-card-header">
+          <span class="dday-type-tag ${tagClass}">${safeTagLabel}</span>
+          ${isMain ? '<span class="dday-main-badge">★ 대표</span>' : ""}
+          ${isToday && !isMain ? '<span class="dday-today-badge">🔥 오늘</span>' : ""}
+          <span class="dday-card-date">${safeDate}</span>
+        </div>
+        <h4 class="dday-card-title">${safeTitle}</h4>
+        ${safeHint ? `<span class="dday-card-hint">${safeHint}</span>` : ""}
+      </div>
+      <div class="dday-card-right">
+        <span class="dday-card-calc ${tagClass} ${isToday ? "today-calc" : ""} ${isPastEvent ? "past-calc" : ""}">${safeDdayText}</span>
+        <div class="dday-card-actions">
+          ${!isMain ? `<button type="button" class="dday-action-btn set-main-btn" data-id="${safeId}" title="상단 대표 뱃지로 지정">대표설정</button>` : ""}
+          <button type="button" class="dday-action-btn edit-dday-btn" data-id="${safeId}" title="기념일 수정">수정</button>
+          <button type="button" class="dday-action-btn delete-dday-btn" data-id="${safeId}" title="기념일 삭제">삭제</button>
+        </div>
+      </div>
+    `;
+
+  const setMainBtn = card.querySelector(".set-main-btn");
+  if (setMainBtn) {
+    setMainBtn.addEventListener("click", async () => {
+      try {
+        currentDdayConfig.mainId = item.id;
+        await saveDdayConfig(currentDdayConfig);
+        renderDdayList();
+        updateHeaderBadge();
+        notifyDdayChange();
+      } catch (err) {
+        console.error("[dday] 대표 기념일 설정 실패:", err);
+        showError("대표 기념일을 설정하지 못했습니다: " + err.message);
+      }
+    });
+  }
+
+  const editBtn = card.querySelector(".edit-dday-btn");
+  if (editBtn) {
+    editBtn.addEventListener("click", () => {
+      editingDdayId = item.id;
+      if (ddayTitleInput) ddayTitleInput.value = item.title || "";
+      if (ddayDateInput) ddayDateInput.value = item.date || "";
+      if (ddayTypeSelect) ddayTypeSelect.value = item.type || "count_up";
+      setActiveIcon(
+        item.icon || (item.type === "birthday" ? "🎂" : item.type === "event" ? "🌟" : "💖")
+      );
+      if (ddaySubmitBtn) ddaySubmitBtn.textContent = "기념일 수정 완료";
+      const formTitle = document.querySelector(".dday-form-title");
+      if (formTitle) formTitle.textContent = "✏️ 기념일 / 일정 수정";
+      scrollToAddDdayForm();
+    });
+  }
+
+  const deleteBtn = card.querySelector(".delete-dday-btn");
+  if (deleteBtn) {
+    deleteBtn.addEventListener("click", async () => {
+      const ok = await showConfirmDialog({
+        title: "일정 삭제",
+        message: `"${item.title}" 일정을 삭제하시겠습니까?`,
+        confirmText: "삭제",
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        currentDdayConfig.items = currentDdayConfig.items.filter((it) => it.id !== item.id);
+        if (currentDdayConfig.mainId === item.id) {
+          currentDdayConfig.mainId = currentDdayConfig.items[0]?.id || null;
+        }
+        if (editingDdayId === item.id) {
+          resetDdayFormState();
+        }
+        await saveDdayConfig(currentDdayConfig);
+        renderDdayList();
+        updateHeaderBadge();
+        notifyDdayChange();
+      } catch (err) {
+        console.error("[dday] 일정 삭제 실패:", err);
+        showError("일정을 삭제하지 못했습니다: " + err.message);
+      }
+    });
+  }
+
+  return card;
+}
+
+function scrollToAddDdayForm() {
+  if (ddayAddForm) {
+    ddayAddForm.scrollIntoView({ behavior: "smooth", block: "start" });
+    ddayAddForm.classList.remove("dday-form-highlight");
+    void ddayAddForm.offsetWidth;
+    ddayAddForm.classList.add("dday-form-highlight");
+    if (highlightFormTimer) clearTimeout(highlightFormTimer);
+    highlightFormTimer = setTimeout(() => {
+      ddayAddForm.classList.remove("dday-form-highlight");
+    }, 900);
+  }
+  if (ddayTitleInput) {
+    setTimeout(() => {
+      ddayTitleInput.focus({ preventScroll: true });
+    }, 200);
+  }
+}
+
+function focusQuickAddDdayForm() {
+  if (editingDdayId) {
+    resetDdayFormState();
+  }
+  if (ddayDateInput && !ddayDateInput.value) {
+    ddayDateInput.value = formatDateString();
+  }
+  scrollToAddDdayForm();
+}
+
 function renderDdayList() {
   if (!ddayList) return;
   ddayList.innerHTML = "";
@@ -355,115 +485,75 @@ function renderDdayList() {
   if (ddayEmptyText) ddayEmptyText.hidden = true;
 
   const sortedItems = sortDdayItems(items, currentDdayConfig.mainId);
+  const activeEntries = [];
+  const pastEntries = [];
 
   sortedItems.forEach((item) => {
     const isMain =
       item.id === currentDdayConfig.mainId || (items.length === 1 && !currentDdayConfig.mainId);
-    const { ddayText, tagLabel, tagClass, milestoneHint, isToday } = calculateDdayInfo(item);
+    const info = calculateDdayInfo(item);
+    const isPastEvent = (item.type || "count_up") === "event" && info.diffDays < 0 && !isMain;
 
-    const card = document.createElement("div");
-    card.className = `dday-card-item ${isMain ? "main-item" : ""} ${isToday ? "today-item" : ""}`;
+    if (isPastEvent) {
+      pastEntries.push({ item, info, isMain, isPastEvent: true });
+    } else {
+      activeEntries.push({ item, info, isMain, isPastEvent: false });
+    }
+  });
 
-    const safeTitle = escapeHtml(item.title);
-    const safeDate = escapeHtml(item.date);
-    const safeTagLabel = escapeHtml(tagLabel);
-    const safeHint = escapeHtml(milestoneHint);
-    const safeDdayText = escapeHtml(ddayText);
-    const safeId = escapeHtml(item.id);
+  activeEntries.forEach(({ item, info, isMain, isPastEvent }) => {
+    ddayList.appendChild(createDdayCardElement(item, info, { isMain, isPastEvent }));
+  });
 
-    card.innerHTML = `
-      <div class="dday-card-left">
-        <div class="dday-card-header">
-          <span class="dday-type-tag ${tagClass}">${safeTagLabel}</span>
-          ${isMain ? '<span class="dday-main-badge">★ 대표</span>' : ""}
-          ${isToday && !isMain ? '<span class="dday-today-badge">🔥 오늘</span>' : ""}
-          <span class="dday-card-date">${safeDate}</span>
-        </div>
-        <h4 class="dday-card-title">${safeTitle}</h4>
-        ${safeHint ? `<span class="dday-card-hint">${safeHint}</span>` : ""}
-      </div>
-      <div class="dday-card-right">
-        <span class="dday-card-calc ${tagClass} ${isToday ? "today-calc" : ""}">${safeDdayText}</span>
-        <div class="dday-card-actions">
-          ${!isMain ? `<button type="button" class="dday-action-btn set-main-btn" data-id="${safeId}" title="상단 대표 뱃지로 지정">대표설정</button>` : ""}
-          <button type="button" class="dday-action-btn edit-dday-btn" data-id="${safeId}" title="기념일 수정">수정</button>
-          <button type="button" class="dday-action-btn delete-dday-btn" data-id="${safeId}" title="기념일 삭제">삭제</button>
-        </div>
-      </div>
+  if (pastEntries.length > 0) {
+    const pastSection = document.createElement("div");
+    pastSection.className = "dday-past-section";
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = `dday-past-toggle-btn ${isPastEventsExpanded ? "expanded" : ""}`.trim();
+    toggleBtn.setAttribute("aria-expanded", String(isPastEventsExpanded));
+    toggleBtn.setAttribute("aria-controls", "dday-past-list");
+    toggleBtn.innerHTML = `
+      <span class="dday-past-toggle-label">
+        <span aria-hidden="true">🗂️</span>
+        <span>지난 일정</span>
+        <span class="dday-past-count">${pastEntries.length}개</span>
+      </span>
+      <span class="dday-past-toggle-right">
+        <span class="dday-past-toggle-state">${isPastEventsExpanded ? "접기" : "펼치기"}</span>
+        <span class="dday-past-chevron" aria-hidden="true">▾</span>
+      </span>
     `;
 
-    const setMainBtn = card.querySelector(".set-main-btn");
-    if (setMainBtn) {
-      setMainBtn.addEventListener("click", async () => {
-        try {
-          currentDdayConfig.mainId = item.id;
-          await saveDdayConfig(currentDdayConfig);
-          renderDdayList();
-          updateHeaderBadge();
-          notifyDdayChange();
-        } catch (err) {
-          console.error("[dday] 대표 기념일 설정 실패:", err);
-          showError("대표 기념일을 설정하지 못했습니다: " + err.message);
-        }
-      });
-    }
+    const pastList = document.createElement("div");
+    pastList.id = "dday-past-list";
+    pastList.className = "dday-past-list";
+    pastList.hidden = !isPastEventsExpanded;
 
-    const editBtn = card.querySelector(".edit-dday-btn");
-    if (editBtn) {
-      editBtn.addEventListener("click", () => {
-        editingDdayId = item.id;
-        if (ddayTitleInput) ddayTitleInput.value = item.title || "";
-        if (ddayDateInput) ddayDateInput.value = item.date || "";
-        if (ddayTypeSelect) ddayTypeSelect.value = item.type || "count_up";
-        setActiveIcon(
-          item.icon || (item.type === "birthday" ? "🎂" : item.type === "event" ? "🌟" : "💖")
-        );
-        if (ddaySubmitBtn) ddaySubmitBtn.textContent = "기념일 수정 완료";
-        const formTitle = document.querySelector(".dday-form-title");
-        if (formTitle) formTitle.textContent = "✏️ 기념일 / 일정 수정";
-        if (ddayTitleInput) {
-          ddayTitleInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
-          ddayTitleInput.focus({ preventScroll: true });
-        }
-      });
-    }
+    pastEntries.forEach(({ item, info, isMain, isPastEvent }) => {
+      pastList.appendChild(createDdayCardElement(item, info, { isMain, isPastEvent }));
+    });
 
-    const deleteBtn = card.querySelector(".delete-dday-btn");
-    if (deleteBtn) {
-      deleteBtn.addEventListener("click", async () => {
-        const ok = await showConfirmDialog({
-          title: "일정 삭제",
-          message: `"${item.title}" 일정을 삭제하시겠습니까?`,
-          confirmText: "삭제",
-          danger: true,
-        });
-        if (!ok) return;
-        try {
-          currentDdayConfig.items = currentDdayConfig.items.filter((it) => it.id !== item.id);
-          if (currentDdayConfig.mainId === item.id) {
-            currentDdayConfig.mainId = currentDdayConfig.items[0]?.id || null;
-          }
-          if (editingDdayId === item.id) {
-            resetDdayFormState();
-          }
-          await saveDdayConfig(currentDdayConfig);
-          renderDdayList();
-          updateHeaderBadge();
-          notifyDdayChange();
-        } catch (err) {
-          console.error("[dday] 일정 삭제 실패:", err);
-          showError("일정을 삭제하지 못했습니다: " + err.message);
-        }
-      });
-    }
+    toggleBtn.addEventListener("click", () => {
+      isPastEventsExpanded = !isPastEventsExpanded;
+      toggleBtn.classList.toggle("expanded", isPastEventsExpanded);
+      toggleBtn.setAttribute("aria-expanded", String(isPastEventsExpanded));
+      pastList.hidden = !isPastEventsExpanded;
+      const stateEl = toggleBtn.querySelector(".dday-past-toggle-state");
+      if (stateEl) stateEl.textContent = isPastEventsExpanded ? "접기" : "펼치기";
+    });
 
-    ddayList.appendChild(card);
-  });
+    pastSection.appendChild(toggleBtn);
+    pastSection.appendChild(pastList);
+    ddayList.appendChild(pastSection);
+  }
 }
 
 export function openDdayModal() {
   if (!ddayModal) return;
   resetDdayFormState();
+  isPastEventsExpanded = false;
   renderDdayList();
   if (ddayDateInput && !ddayDateInput.value) {
     ddayDateInput.value = formatDateString();
@@ -474,6 +564,7 @@ export function openDdayModal() {
 export function openDdayModalWithDate(dateStr, type = "event") {
   if (!ddayModal) return;
   resetDdayFormState();
+  isPastEventsExpanded = false;
   renderDdayList();
   if (ddayDateInput && dateStr) {
     ddayDateInput.value = dateStr;
@@ -484,20 +575,23 @@ export function openDdayModalWithDate(dateStr, type = "event") {
   }
   openModal(ddayModal);
   setTimeout(() => {
-    if (ddayTitleInput) {
-      ddayTitleInput.focus();
-    }
+    scrollToAddDdayForm();
   }, 100);
 }
 
 function closeDdayModal() {
   resetDdayFormState();
+  isPastEventsExpanded = false;
   closeModal(ddayModal);
 }
 
 export function initDday() {
   if (ddayBadgeBtn) {
     ddayBadgeBtn.addEventListener("click", openDdayModal);
+  }
+
+  if (ddayQuickAddBtn) {
+    ddayQuickAddBtn.addEventListener("click", focusQuickAddDdayForm);
   }
 
   if (ddayCloseBtn) {
@@ -508,10 +602,11 @@ export function initDday() {
     ddayCancelBtn.addEventListener("click", closeDdayModal);
   }
 
-  // ESC 키나 오버레이 클릭으로 닫혀도 수정 상태 초기화
+  // ESC 키나 오버레이 클릭으로 닫혀도 수정 상태 및 지난 일정 접힘 초기화
   if (ddayModal) {
     ddayModal.addEventListener("modal:closed", () => {
       resetDdayFormState();
+      isPastEventsExpanded = false;
     });
   }
 
