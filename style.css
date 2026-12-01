@@ -3,28 +3,28 @@
    ========================================================= */
 
 :root {
-  --primary-color: #b85d5b;
-  --primary-hover: #9f4b49;
-  --primary-text: #a24c4a;
-  --danger-color: #c24646;
-  --danger-hover: #a83737;
-  --bg-color: #faf7f2;
+  --primary-color: #e56b83;
+  --primary-hover: #d45570;
+  --primary-text: #c94e69;
+  --danger-color: #d64c58;
+  --danger-hover: #bd3b47;
+  --bg-color: #fdf3f6;
   --card-bg: #ffffff;
-  --surface-subtle: #f5f0e8;
-  --surface-soft: #f2ece3;
-  --tag-bg: rgba(184, 93, 91, 0.09);
-  --text-main: #1f1b18;
-  --text-muted: #6c635b;
-  --text-faint: #9c9288;
-  --border-color: rgba(38, 30, 22, 0.09);
-  --divider-color: rgba(38, 30, 22, 0.065);
-  --accent-soft: rgba(184, 93, 91, 0.09);
-  --accent-border: rgba(184, 93, 91, 0.24);
-  --partner-tone: #7b6c61;
-  --card-shadow: 0 2px 16px rgba(42, 32, 24, 0.045);
+  --surface-subtle: #fff8fa;
+  --surface-soft: #fcebf0;
+  --tag-bg: rgba(229, 107, 131, 0.12);
+  --text-main: #2a2024;
+  --text-muted: #76626a;
+  --text-faint: #a7929b;
+  --border-color: rgba(229, 107, 131, 0.18);
+  --divider-color: rgba(229, 107, 131, 0.12);
+  --accent-soft: rgba(229, 107, 131, 0.12);
+  --accent-border: rgba(229, 107, 131, 0.30);
+  --partner-tone: #b8667a;
+  --card-shadow: 0 4px 20px rgba(214, 108, 134, 0.085);
   --font-serif: 'MaruBuri', 'Noto Serif KR', 'NanumMyeongjo', 'AppleMyungjo', Georgia, serif;
-  --button-gloss: #b85d5b;
-  --button-gloss-hover: #9f4b49;
+  --button-gloss: #e56b83;
+  --button-gloss-hover: #d45570;
   --z-sticky: 100;
   --z-bottom-nav: 900;
   --z-fab: 920;
@@ -7100,27 +7100,27 @@ body.duo-shake {
    ========================================================= */
 [data-theme="dark"] {
   color-scheme: dark;
-  --primary-color: #d98582;
-  --primary-hover: #e59693;
-  --primary-text: #e39895;
-  --danger-color: #e06c6c;
-  --danger-hover: #eb7e7e;
-  --bg-color: #151311;
-  --card-bg: #1e1b18;
-  --surface-subtle: #26221e;
-  --surface-soft: #2c2722;
-  --tag-bg: rgba(217, 133, 130, 0.14);
-  --text-main: #f2ede6;
-  --text-muted: #a99f95;
-  --text-faint: #776e66;
-  --border-color: rgba(242, 237, 230, 0.095);
-  --divider-color: rgba(242, 237, 230, 0.07);
-  --accent-soft: rgba(217, 133, 130, 0.14);
-  --accent-border: rgba(217, 133, 130, 0.28);
-  --partner-tone: #b8a99a;
-  --card-shadow: 0 6px 24px rgba(0, 0, 0, 0.32);
-  --button-gloss: #d98582;
-  --button-gloss-hover: #e59693;
+  --primary-color: #f48fa5;
+  --primary-hover: #fa9fb3;
+  --primary-text: #fba5b7;
+  --danger-color: #f07680;
+  --danger-hover: #f78992;
+  --bg-color: #1b1418;
+  --card-bg: #251c21;
+  --surface-subtle: #2e2228;
+  --surface-soft: #372730;
+  --tag-bg: rgba(244, 143, 165, 0.16);
+  --text-main: #f8eef1;
+  --text-muted: #c2aab3;
+  --text-faint: #8e7680;
+  --border-color: rgba(244, 143, 165, 0.14);
+  --divider-color: rgba(244, 143, 165, 0.10);
+  --accent-soft: rgba(244, 143, 165, 0.16);
+  --accent-border: rgba(244, 143, 165, 0.34);
+  --partner-tone: #e2a4b4;
+  --card-shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+  --button-gloss: #f48fa5;
+  --button-gloss-hover: #fa9fb3;
 }
 
 [data-theme="dark"] body {
@@ -8116,11 +8116,17 @@ body {
   height: 15px;
 }
 
-/* 23-2. 전역 타이포그래피 & 웜 페이퍼 캔버스 */
+/* 23-2. 전역 타이포그래피 & 로즈 블러쉬 캔버스 */
 body {
   background-color: var(--bg-color);
+  background-image: radial-gradient(ellipse 95% 420px at 50% -40px, rgba(242, 162, 183, 0.22) 0%, transparent 72%);
+  background-repeat: no-repeat;
   color: var(--text-main);
   letter-spacing: -0.01em;
+}
+
+[data-theme="dark"] body {
+  background-image: radial-gradient(ellipse 95% 420px at 50% -40px, rgba(244, 143, 165, 0.11) 0%, transparent 70%);
 }
 
 .dday-badge-btn,
@@ -8153,14 +8159,14 @@ body {
 .header-title {
   font-family: var(--font-serif);
   font-weight: 700;
-  color: var(--text-main);
+  color: var(--primary-text);
   font-size: 1.48rem;
   letter-spacing: -0.03em;
 }
 
 .header-title:hover {
   transform: none;
-  color: var(--primary-color);
+  color: var(--primary-hover);
 }
 
 .dday-badge-btn {
@@ -8401,9 +8407,9 @@ body {
 
 .view-tab-btn.active {
   background: var(--card-bg);
-  color: var(--text-main);
+  color: var(--primary-text);
   font-weight: 700;
-  box-shadow: 0 1px 6px rgba(31, 27, 24, 0.08);
+  box-shadow: 0 2px 8px rgba(214, 108, 134, 0.12);
 }
 
 /* 일기 재촉 배너: 차분한 웜 샌드 톤 */
@@ -8456,7 +8462,7 @@ body {
 }
 
 .composer-compact-icon {
-  color: var(--text-faint);
+  color: var(--primary-color);
 }
 
 .composer-compact-placeholder {
@@ -8600,7 +8606,7 @@ body {
 }
 
 .timeline-icon {
-  color: var(--text-muted);
+  color: var(--primary-color);
 }
 
 .timeline-title {
@@ -8664,12 +8670,13 @@ body {
 }
 
 .entry.other-card {
-  border-left: 3px solid var(--accent-border);
+  background: linear-gradient(180deg, #ffffff 0%, #fff8fa 100%);
+  border-left: 3px solid var(--primary-color);
 }
 
 .entry:hover {
   transform: none;
-  box-shadow: 0 6px 24px rgba(42, 32, 24, 0.075);
+  box-shadow: 0 6px 26px rgba(214, 108, 134, 0.13);
 }
 
 .entry-header {
@@ -9125,9 +9132,9 @@ body {
   box-shadow: none;
 }
 
-/* 23-10. 반투명 미니멀 하단 탭바 & 모노크롬 먹색 FAB */
+/* 23-10. 반투명 블러쉬 하단 탭바 & 로즈 핑크 FAB */
 .mobile-bottom-nav {
-  background: rgba(250, 247, 242, 0.86);
+  background: rgba(253, 243, 246, 0.88);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--divider-color);
@@ -9149,14 +9156,14 @@ body {
 .fab-write-btn {
   width: 48px;
   height: 48px;
-  background: #1f1b18;
-  color: #faf7f2;
+  background: var(--primary-color);
+  color: #ffffff;
   border: none;
-  box-shadow: 0 8px 22px rgba(24, 20, 16, 0.24);
+  box-shadow: 0 8px 22px rgba(229, 107, 131, 0.36);
 }
 
 .fab-write-btn:hover {
-  background: #342e29;
+  background: var(--primary-hover);
 }
 
 /* 23-11. 독립출판 표지형 로그인 & 2차 암호 잠금화면 */
@@ -9207,7 +9214,7 @@ body {
   font-family: var(--font-serif);
   font-size: 1.65rem;
   font-weight: 700;
-  color: var(--text-main);
+  color: var(--primary-text);
   margin: 0 0 8px;
   letter-spacing: -0.02em;
 }
@@ -9221,20 +9228,20 @@ body {
 
 .login-button {
   width: 100%;
-  background: #1f1b18;
-  color: #faf7f2;
+  background: var(--primary-color);
+  color: #ffffff;
   border: none;
   border-radius: 12px;
   padding: 13px 20px;
   font-size: 0.92rem;
   font-weight: 600;
-  box-shadow: none;
+  box-shadow: 0 6px 18px rgba(229, 107, 131, 0.28);
 }
 
 .login-button:hover {
-  background: #342e29;
+  background: var(--primary-hover);
   transform: none;
-  box-shadow: none;
+  box-shadow: 0 8px 22px rgba(229, 107, 131, 0.34);
 }
 
 .passcode-modal-card {
@@ -9450,21 +9457,22 @@ body {
   color: var(--text-main);
 }
 
-/* 23-13. 다크 모드 에스프레소 차콜 정밀 보정 */
+/* 23-13. 다크 모드 벨벳 로즈 정밀 보정 */
 [data-theme="dark"] .mobile-bottom-nav {
-  background: rgba(21, 19, 17, 0.88);
+  background: rgba(27, 20, 24, 0.9);
   border-top-color: var(--divider-color);
 }
 
 [data-theme="dark"] .fab-write-btn,
 [data-theme="dark"] .login-button {
-  background: #f2ede6;
-  color: #151311;
+  background: var(--primary-color);
+  color: #1b1418;
+  box-shadow: 0 8px 22px rgba(244, 143, 165, 0.24);
 }
 
 [data-theme="dark"] .fab-write-btn:hover,
 [data-theme="dark"] .login-button:hover {
-  background: #e2dad0;
+  background: var(--primary-hover);
 }
 
 [data-theme="dark"] .save-button,
@@ -9480,7 +9488,7 @@ body {
 [data-theme="dark"] .dq-comment-submit-btn,
 [data-theme="dark"] .dq-chat-bubble.is-me,
 [data-theme="dark"] .cal-day-cell.selected .cal-day-num {
-  color: #151311;
+  color: #1b1418;
 }
 
 [data-theme="dark"] .entry,
@@ -9491,8 +9499,8 @@ body {
 }
 
 [data-theme="dark"] .entry.other-card {
-  background: var(--card-bg);
-  border-left: 3px solid var(--accent-border);
+  background: linear-gradient(180deg, #251c21 0%, #2b1f26 100%);
+  border-left: 3px solid var(--primary-color);
 }
 
 [data-theme="dark"] .comment-item,

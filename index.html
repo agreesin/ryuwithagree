@@ -19,7 +19,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="류이어리" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <meta name="theme-color" content="#FAF7F2" />
+    <meta name="theme-color" content="#FDF3F6" />
 
     <!-- 초기 다크 모드 깜빡임 방지(FOUC 차단) -->
     <script>
@@ -33,7 +33,7 @@
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) meta.setAttribute("content", dark ? "#151311" : "#FAF7F2");
+          if (meta) meta.setAttribute("content", dark ? "#1B1418" : "#FDF3F6");
         } catch (e) {}
       })();
     </script>
@@ -47,7 +47,7 @@
     />
     <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css" />
 
-    <link rel="stylesheet" href="style.css?v=20261201_3" />
+    <link rel="stylesheet" href="style.css?v=20261201_4" />
   </head>
 
   <body>
@@ -407,7 +407,7 @@
                 <div class="tool-group colors-group" role="group" aria-label="펜 색상 선택">
                   <input type="color" id="tool-color-picker" class="color-picker" value="#333333" title="직접 색상 선택" aria-label="직접 색상 선택" />
                   <button type="button" class="color-chip active" data-color="#333333" style="background-color: #333333" title="검정" aria-label="검정색"></button>
-                  <button type="button" class="color-chip" data-color="#b85d5b" style="background-color: #b85d5b" title="테라코타" aria-label="테라코타색"></button>
+                  <button type="button" class="color-chip" data-color="#e56b83" style="background-color: #e56b83" title="로즈 핑크" aria-label="로즈 핑크색"></button>
                   <button type="button" class="color-chip" data-color="#3b82f6" style="background-color: #3b82f6" title="파랑" aria-label="파란색"></button>
                   <button type="button" class="color-chip" data-color="#10b981" style="background-color: #10b981" title="초록" aria-label="초록색"></button>
                   <button type="button" class="color-chip" data-color="#f59e0b" style="background-color: #f59e0b" title="노랑" aria-label="노란색"></button>

@@ -414,7 +414,7 @@ function applyResolvedTheme(pref) {
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute("content", resolved === "dark" ? "#151311" : "#FAF7F2");
+    themeMeta.setAttribute("content", resolved === "dark" ? "#1B1418" : "#FDF3F6");
   }
 
   const toggleBtn = document.getElementById("theme-toggle-btn");
