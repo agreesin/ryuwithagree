@@ -671,9 +671,13 @@ export function initDailyQuestion() {
           showToastNotification("답변이 등록되었습니다! 상대방이 답변하면 함께 열려요 💌", "💌");
         }
 
+        const user = getCurrentUser();
+        const myName = getUserDisplayName(user?.uid, user?.displayName || "참여자");
         sendPushToPartner({
-          title: "💌 오늘의 질문 답변 도착",
-          message: "오늘의 질문에 새 답변이 등록되었습니다! 지금 확인해보세요.",
+          title: "💌 오늘의 질문 답변",
+          message: `${myName}님이 오늘의 질문에 답변을 남겼습니다!`,
+          privateTitle: "💌 류이어리",
+          privateMessage: "오늘의 질문에 새 답변이 도착했습니다.",
         }).catch(() => {});
       } catch (err) {
         console.error(err);
@@ -749,6 +753,8 @@ export function initDailyQuestion() {
         sendPushToPartner({
           title: "💬 오늘의 질문 한마디",
           message: `${myName}: "${preview}"`,
+          privateTitle: "💌 류이어리",
+          privateMessage: "오늘의 질문에 새 메시지가 도착했습니다.",
         }).catch(() => {});
       } catch (err) {
         console.error(err);

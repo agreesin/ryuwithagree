@@ -67,16 +67,44 @@ function buildEntrySignature(entry) {
   });
 }
 
+function escapeAttrSelector(value) {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(value);
+  }
+  return String(value).replace(/["\\]/g, "\\$&");
+}
+
 function captureDraftsInsideCard(cardEl) {
   const drafts = new Map();
   const openReplies = new Set();
+  const openEdits = new Set();
   let focusedDraftKey = null;
   let selectionStart = null;
   let selectionEnd = null;
 
-  if (!cardEl) return { drafts, openReplies, focusedDraftKey, selectionStart, selectionEnd };
+  if (!cardEl) {
+    return { drafts, openReplies, openEdits, focusedDraftKey, selectionStart, selectionEnd };
+  }
+
+  cardEl.querySelectorAll(".reply-form:not([hidden])").forEach((form) => {
+    if (form.dataset.replyFormKey) {
+      openReplies.add(form.dataset.replyFormKey);
+    }
+  });
+
+  cardEl.querySelectorAll(".comment-inline-edit-form:not([hidden])").forEach((form) => {
+    if (form.dataset.editFormKey) {
+      openEdits.add(form.dataset.editFormKey);
+    }
+  });
 
   cardEl.querySelectorAll("[data-draft-key]").forEach((input) => {
+    // 숨겨진 폼(답글/인라인 수정 폼) 내부 입력창은 초안·포커스 수집에서 완전히 제외
+    const parentForm = input.closest("form");
+    if (parentForm && parentForm.hidden) {
+      return;
+    }
+
     const key = input.dataset.draftKey;
     if (key && input.value) {
       drafts.set(key, input.value);
@@ -92,51 +120,56 @@ function captureDraftsInsideCard(cardEl) {
     }
   });
 
-  cardEl.querySelectorAll(".reply-form:not([hidden])").forEach((form) => {
-    if (form.dataset.replyFormKey) {
-      openReplies.add(form.dataset.replyFormKey);
-    }
-  });
-
-  return { drafts, openReplies, focusedDraftKey, selectionStart, selectionEnd };
+  return { drafts, openReplies, openEdits, focusedDraftKey, selectionStart, selectionEnd };
 }
 
 function restoreDraftsInsideCard(cardEl, snapshot) {
   if (!cardEl || !snapshot) return;
 
   snapshot.openReplies.forEach((key) => {
-    const form = cardEl.querySelector(`.reply-form[data-reply-form-key="${CSS.escape(key)}"]`);
+    const form = cardEl.querySelector(
+      `.reply-form[data-reply-form-key="${escapeAttrSelector(key)}"]`
+    );
     if (form) form.hidden = false;
   });
 
-  snapshot.drafts.forEach((val, key) => {
-    const input = cardEl.querySelector(`[data-draft-key="${CSS.escape(key)}"]`);
-    if (input) {
-      input.value = val;
-      if (key.startsWith("edit:")) {
-        const editForm = input.closest(".comment-inline-edit-form");
-        const commentItem = input.closest("li");
-        if (editForm) editForm.hidden = false;
-        const textP = commentItem?.querySelector(":scope > .comment-text");
-        if (textP) textP.hidden = true;
-      }
+  snapshot.openEdits.forEach((key) => {
+    const editForm = cardEl.querySelector(
+      `.comment-inline-edit-form[data-edit-form-key="${escapeAttrSelector(key)}"]`
+    );
+    if (editForm) {
+      editForm.hidden = false;
+      const commentItem = editForm.closest("li");
+      const textP = commentItem?.querySelector(":scope > .comment-text");
+      if (textP) textP.hidden = true;
     }
+  });
+
+  snapshot.drafts.forEach((val, key) => {
+    const input = cardEl.querySelector(`[data-draft-key="${escapeAttrSelector(key)}"]`);
+    if (!input) return;
+    const parentForm = input.closest("form");
+    if (parentForm && parentForm.hidden) return;
+    input.value = val;
   });
 
   if (snapshot.focusedDraftKey) {
     const target = cardEl.querySelector(
-      `[data-draft-key="${CSS.escape(snapshot.focusedDraftKey)}"]`
+      `[data-draft-key="${escapeAttrSelector(snapshot.focusedDraftKey)}"]`
     );
     if (target instanceof HTMLElement) {
-      target.focus({ preventScroll: true });
-      if (
-        typeof snapshot.selectionStart === "number" &&
-        typeof target.setSelectionRange === "function"
-      ) {
-        try {
-          target.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
-        } catch {
-          // 무시
+      const parentForm = target.closest("form");
+      if (!parentForm || !parentForm.hidden) {
+        target.focus({ preventScroll: true });
+        if (
+          typeof snapshot.selectionStart === "number" &&
+          typeof target.setSelectionRange === "function"
+        ) {
+          try {
+            target.setSelectionRange(snapshot.selectionStart, snapshot.selectionEnd);
+          } catch {
+            // 무시
+          }
         }
       }
     }

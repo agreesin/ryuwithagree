@@ -123,6 +123,7 @@ export async function saveUserFcmToken(uid, token, email = "") {
         tokens: arrayUnion(token),
         email: email || "",
         updatedAt: Date.now(),
+        lastActiveAt: Date.now(),
       },
       { merge: true }
     );
@@ -132,24 +133,58 @@ export async function saveUserFcmToken(uid, token, email = "") {
 }
 
 /**
- * 상대방의 FCM 푸시 토큰 목록을 조회합니다 (내 UID 제외, 멀티 기기 중복 제거).
+ * 잠금해제 및 최근 활동 시각을 fcm_tokens 문서에 기록합니다.
+ * 로그아웃 시 0으로 초기화하여 잠금화면 알림 미리보기를 즉시 차단합니다.
  */
-export async function getPartnerFcmTokens(myUid) {
+export async function updateUserPushActivity(uid, lastActiveAt = Date.now()) {
+  if (!uid) return;
+  try {
+    const tokenDocRef = doc(db, "fcm_tokens", uid);
+    await setDoc(
+      tokenDocRef,
+      {
+        lastActiveAt: Number.isFinite(lastActiveAt) ? lastActiveAt : 0,
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.warn("[store] 활동 시각 기록 오류:", err);
+  }
+}
+
+/**
+ * 상대방의 FCM 푸시 토큰 목록과 마지막 활동 시각을 함께 조회합니다 (추가 읽기 없음).
+ */
+export async function getPartnerPushInfo(myUid) {
   try {
     const snapshot = await getDocs(fcmTokensRef);
     const tokens = [];
+    let lastActiveAt = 0;
     snapshot.forEach((docSnap) => {
       if (docSnap.id !== myUid) {
-        extractTokensFromDoc(docSnap.data()).forEach((t) => {
+        const data = docSnap.data();
+        extractTokensFromDoc(data).forEach((t) => {
           if (!tokens.includes(t)) tokens.push(t);
         });
+        const ts = Number(data?.lastActiveAt) || 0;
+        if (ts > lastActiveAt) {
+          lastActiveAt = ts;
+        }
       }
     });
-    return tokens;
+    return { tokens, lastActiveAt };
   } catch (err) {
-    console.warn("[store] 상대방 FCM 토큰 조회 오류:", err);
-    return [];
+    console.warn("[store] 상대방 푸시 정보 조회 오류:", err);
+    return { tokens: [], lastActiveAt: 0 };
   }
+}
+
+/**
+ * 상대방의 FCM 푸시 토큰 목록을 조회합니다 (내 UID 제외, 멀티 기기 중복 제거).
+ */
+export async function getPartnerFcmTokens(myUid) {
+  const { tokens } = await getPartnerPushInfo(myUid);
+  return tokens;
 }
 
 /**

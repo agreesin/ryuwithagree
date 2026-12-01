@@ -7,6 +7,7 @@
 // =========================================================
 
 import { addEntry, updateEntry } from "./store.js";
+import { getCurrentUser, getUserDisplayName } from "./state.js";
 import {
   initCanvas,
   setMode,
@@ -500,9 +501,16 @@ async function onSave() {
       });
 
       if (!writeResult?.queuedOffline) {
+        const curUser = getCurrentUser();
+        const myName = getUserDisplayName(curUser?.uid, curUser?.displayName || "참여자");
+        const titlePreview = title.length > 24 ? title.substring(0, 24) + "..." : title;
         sendPushToPartner({
-          title: "📖 류이어리 새 일기",
-          message: "새 일기가 등록되었습니다.",
+          title: "📖 새 일기 등록",
+          message: titlePreview
+            ? `${myName}님이 새 일기를 남겼습니다: "${titlePreview}"`
+            : `${myName}님이 새 일기를 남겼습니다.`,
+          privateTitle: "💌 류이어리",
+          privateMessage: "새 일기가 등록되었습니다.",
         }).catch(() => {});
       }
     }

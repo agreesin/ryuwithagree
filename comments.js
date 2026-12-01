@@ -6,12 +6,25 @@
 
 import { addComment, updateComment, removeComment } from "./store.js";
 import {
+  getCurrentUser,
   isMyContent,
   createAvatarElement,
   getUserDisplayName,
 } from "./state.js";
 import { showError, formatDateTime, showConfirmDialog } from "./ui.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
+
+function escapeAttrValue(value) {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(value);
+  }
+  return String(value).replace(/["\\]/g, "\\$&");
+}
+
+function buildCommentPreview(text, maxLen = 30) {
+  const s = String(text || "").trim();
+  return s.length > maxLen ? s.substring(0, maxLen) + "..." : s;
+}
 
 /**
  * 개별 댓글 또는 답글(대댓글) DOM 요소를 생성합니다.
@@ -67,39 +80,8 @@ function createCommentItem(
   commentText.className = "comment-text";
   commentText.textContent = comment.text;
 
-  // 인라인 수정 폼 (prompt() 대신 앱 내부에서 바로 수정)
-  const editForm = document.createElement("form");
-  editForm.className = "comment-inline-edit-form";
-  editForm.hidden = true;
-
-  const editTextarea = document.createElement("textarea");
-  editTextarea.className = "comment-inline-edit-input";
-  editTextarea.rows = 2;
-  editTextarea.value = comment.text || "";
-  editTextarea.setAttribute("aria-label", isReply ? "답글 수정 내용" : "댓글 수정 내용");
-  editTextarea.dataset.draftKey = `edit:${entry.id}:${comment.id}`;
-
-  const editFormActions = document.createElement("div");
-  editFormActions.className = "comment-inline-edit-actions";
-
-  const editCancelBtn = document.createElement("button");
-  editCancelBtn.type = "button";
-  editCancelBtn.className = "comment-inline-btn cancel";
-  editCancelBtn.textContent = "취소";
-
-  const editSaveBtn = document.createElement("button");
-  editSaveBtn.type = "submit";
-  editSaveBtn.className = "comment-inline-btn save";
-  editSaveBtn.textContent = "저장";
-
-  editFormActions.appendChild(editCancelBtn);
-  editFormActions.appendChild(editSaveBtn);
-  editForm.appendChild(editTextarea);
-  editForm.appendChild(editFormActions);
-
   item.appendChild(commentMeta);
   item.appendChild(commentText);
-  item.appendChild(editForm);
 
   const isMyComment = isMyContent(comment);
   const commentActions = document.createElement("div");
@@ -115,6 +97,38 @@ function createCommentItem(
   }
 
   if (isMyComment) {
+    // 인라인 수정 폼은 본인 댓글·답글에만 생성 (상대방 댓글 오노출 및 폼 오동작 원천 차단)
+    const editForm = document.createElement("form");
+    editForm.className = "comment-inline-edit-form";
+    editForm.hidden = true;
+    editForm.dataset.editFormKey = `${entry.id}:${comment.id}`;
+
+    const editTextarea = document.createElement("textarea");
+    editTextarea.className = "comment-inline-edit-input";
+    editTextarea.rows = 2;
+    editTextarea.value = "";
+    editTextarea.setAttribute("aria-label", isReply ? "답글 수정 내용" : "댓글 수정 내용");
+    editTextarea.dataset.draftKey = `edit:${entry.id}:${comment.id}`;
+
+    const editFormActions = document.createElement("div");
+    editFormActions.className = "comment-inline-edit-actions";
+
+    const editCancelBtn = document.createElement("button");
+    editCancelBtn.type = "button";
+    editCancelBtn.className = "comment-inline-btn cancel";
+    editCancelBtn.textContent = "취소";
+
+    const editSaveBtn = document.createElement("button");
+    editSaveBtn.type = "submit";
+    editSaveBtn.className = "comment-inline-btn save";
+    editSaveBtn.textContent = "저장";
+
+    editFormActions.appendChild(editCancelBtn);
+    editFormActions.appendChild(editSaveBtn);
+    editForm.appendChild(editTextarea);
+    editForm.appendChild(editFormActions);
+    item.appendChild(editForm);
+
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "comment-action-btn edit";
@@ -129,6 +143,7 @@ function createCommentItem(
     commentActions.appendChild(editBtn);
 
     editCancelBtn.addEventListener("click", () => {
+      editTextarea.value = "";
       editForm.hidden = true;
       commentText.hidden = false;
     });
@@ -145,22 +160,44 @@ function createCommentItem(
         return;
       }
       if (trimmed === comment.text) {
+        editTextarea.value = "";
         editForm.hidden = true;
         commentText.hidden = false;
         return;
       }
 
+      const prevText = comment.text || "";
+      const editDraftKey = editTextarea.dataset.draftKey;
       editSaveBtn.disabled = true;
+
+      // Firestore 낙관적 스냅샷 경합 시 수정 폼이 재오픈되지 않도록 저장 요청 전 즉시 닫기
+      editTextarea.value = "";
+      editForm.hidden = true;
+      commentText.textContent = trimmed;
+      commentText.hidden = false;
+      editTextarea.blur();
+
       try {
         await updateComment(entry.id, comment.id, trimmed);
-        editForm.hidden = true;
-        commentText.hidden = false;
         showToastNotification(
           isReply ? "답글이 수정되었습니다." : "댓글이 수정되었습니다.",
           "✏️"
         );
       } catch (err) {
         console.error(err);
+        // 실패 시 현재 화면 DOM(카드 교체 여부 무관)에 입력값 안전 복구
+        const liveInput =
+          (editDraftKey &&
+            document.querySelector(`[data-draft-key="${escapeAttrValue(editDraftKey)}"]`)) ||
+          editTextarea;
+        const liveForm = liveInput.closest(".comment-inline-edit-form") || editForm;
+        const liveItem = liveInput.closest("li") || item;
+        const liveTextP = liveItem.querySelector(":scope > .comment-text") || commentText;
+        liveTextP.textContent = prevText;
+        liveTextP.hidden = true;
+        liveInput.value = trimmed;
+        liveForm.hidden = false;
+
         showError(
           (isReply ? "답글 수정에 실패했습니다: " : "댓글 수정에 실패했습니다: ") + err.message
         );
@@ -270,21 +307,38 @@ export function createCommentsSection(entry, idPrefix = "") {
         const text = replyInput.value.trim();
         if (!text) return;
 
+        const replyDraftKey = replyInput.dataset.draftKey;
         replySubmitBtn.disabled = true;
+
+        // Firestore 낙관적 스냅샷 경합 시 제출한 답글이 입력창에 복원되지 않도록 요청 전 즉시 초기화
+        replyInput.value = "";
+        replyForm.hidden = true;
+        replyInput.blur();
+
         try {
           const res = await addComment(entry.id, text, comment.id);
-          replyInput.value = "";
-          replyForm.hidden = true;
           if (res?.queuedOffline) {
             showToastNotification("오프라인 보관 완료! 연결 시 자동 전송됩니다.", "☁️");
           } else {
+            const curUser = getCurrentUser();
+            const myName = getUserDisplayName(curUser?.uid, curUser?.displayName || "참여자");
             sendPushToPartner({
-              title: "💬 류이어리 새 답글",
-              message: "새 답글이 등록되었습니다.",
+              title: "💬 새 답글",
+              message: `${myName}: ${buildCommentPreview(text)}`,
+              privateTitle: "💌 류이어리",
+              privateMessage: "새 답글이 도착했습니다.",
             }).catch(() => {});
           }
         } catch (error) {
           console.error(error);
+          // 실패 시 현재 화면 DOM(카드 교체 여부 무관)에 입력 내용 복구
+          const liveInput =
+            (replyDraftKey &&
+              document.querySelector(`[data-draft-key="${escapeAttrValue(replyDraftKey)}"]`)) ||
+            replyInput;
+          const liveForm = liveInput.closest(".reply-form") || replyForm;
+          liveInput.value = text;
+          liveForm.hidden = false;
           showError("답글을 저장하지 못했습니다. 연결을 확인하세요.");
         } finally {
           replySubmitBtn.disabled = false;
@@ -342,20 +396,34 @@ export function createCommentsSection(entry, idPrefix = "") {
     const text = commentInput.value.trim();
     if (!text) return;
 
+    const commentDraftKey = commentInput.dataset.draftKey;
     commentSubmitBtn.disabled = true;
+
+    // Firestore 낙관적 스냅샷 경합 시 제출한 댓글이 입력창에 복원되지 않도록 요청 전 즉시 초기화
+    commentInput.value = "";
+    commentInput.blur();
+
     try {
       const res = await addComment(entry.id, text);
-      commentInput.value = "";
       if (res?.queuedOffline) {
         showToastNotification("오프라인 보관 완료! 연결 시 자동 전송됩니다.", "☁️");
       } else {
+        const curUser = getCurrentUser();
+        const myName = getUserDisplayName(curUser?.uid, curUser?.displayName || "참여자");
         sendPushToPartner({
-          title: "💬 류이어리 새 댓글",
-          message: "새 댓글이 등록되었습니다.",
+          title: "💬 새 댓글",
+          message: `${myName}: ${buildCommentPreview(text)}`,
+          privateTitle: "💌 류이어리",
+          privateMessage: "새 댓글이 도착했습니다.",
         }).catch(() => {});
       }
     } catch (error) {
       console.error(error);
+      const liveInput =
+        (commentDraftKey &&
+          document.querySelector(`[data-draft-key="${escapeAttrValue(commentDraftKey)}"]`)) ||
+        commentInput;
+      liveInput.value = text;
       showError("댓글을 저장하지 못했습니다. 연결을 확인하세요.");
     } finally {
       commentSubmitBtn.disabled = false;

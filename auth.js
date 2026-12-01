@@ -11,6 +11,7 @@ import {
   subscribeEntries,
   subscribeAllDailyQuestions,
   consumeRedirectResult,
+  updateUserPushActivity,
 } from "./store.js";
 import {
   setCurrentUser,
@@ -87,6 +88,20 @@ async function verifyPasscode(input) {
 let stopWatchingEntries = null;
 let stopWatchingProfiles = null;
 let stopWatchingQuestions = null;
+let isAppUnlocked = false;
+let lastActivitySyncMs = 0;
+
+const ACTIVITY_THROTTLE_MS = 2 * 60 * 1000; // 활성 사용 중 2분 간격으로 최근 활동 갱신
+const VISIBILITY_COOLDOWN_MS = 15 * 1000;   // 화면 전환 시 15초 쿨다운
+
+function syncActivityPresence(minGapMs = ACTIVITY_THROTTLE_MS) {
+  const user = getCurrentUser();
+  if (!user || !isAppUnlocked) return;
+  const now = Date.now();
+  if (minGapMs > 0 && now - lastActivitySyncMs < minGapMs) return;
+  lastActivitySyncMs = now;
+  updateUserPushActivity(user.uid, now).catch(() => {});
+}
 
 function setProtectedChromeVisible(visible) {
   if (monthlyReportBtn) monthlyReportBtn.hidden = !visible;
@@ -104,6 +119,7 @@ function setProtectedChromeVisible(visible) {
  * 암호 검증 완료 후 다이어리 진입 및 실시간 데이터 구독을 시작합니다.
  */
 async function grantAccess(user) {
+  isAppUnlocked = true;
   closeModal(passcodeModal);
   if (loginArea) loginArea.hidden = true;
   if (appArea) appArea.hidden = false;
@@ -111,6 +127,7 @@ async function grantAccess(user) {
   updateHeaderAvatar();
 
   setProtectedChromeVisible(true);
+  syncActivityPresence(0);
 
   try {
     await checkAdminStatus(user);
@@ -206,6 +223,7 @@ async function grantAccess(user) {
 }
 
 function promptPasscode() {
+  isAppUnlocked = false;
   closeAllModals();
   if (loginArea) loginArea.hidden = true;
   if (appArea) appArea.hidden = true;
@@ -266,6 +284,8 @@ export function initAuth() {
         }
         if (loginArea) loginArea.hidden = true;
       } else {
+        isAppUnlocked = false;
+        lastActivitySyncMs = 0;
         closeAllModals();
         setProtectedChromeVisible(false);
 
@@ -346,15 +366,41 @@ export function initAuth() {
     });
   }
 
+  // 잠금해제 상태에서 앱 사용/복귀/이탈 시 최근 활동 시각 갱신 (잠금화면 미리보기 제어용)
+  document.addEventListener("visibilitychange", () => {
+    if (isAppUnlocked) {
+      syncActivityPresence(VISIBILITY_COOLDOWN_MS);
+    }
+  });
+
+  const onUserActivity = () => {
+    if (isAppUnlocked && document.visibilityState === "visible") {
+      syncActivityPresence(ACTIVITY_THROTTLE_MS);
+    }
+  };
+  window.addEventListener("pointerdown", onUserActivity, { passive: true });
+  window.addEventListener("keydown", onUserActivity, { passive: true });
+
+  const clearActivityBeforeLogout = async (uid) => {
+    if (!uid) return;
+    await Promise.race([
+      updateUserPushActivity(uid, 0).catch(() => {}),
+      new Promise((r) => setTimeout(r, 1200)),
+    ]);
+  };
+
   if (logoutButton) {
-    logoutButton.addEventListener("click", () => {
+    logoutButton.addEventListener("click", async () => {
       const curUser = getCurrentUser();
+      isAppUnlocked = false;
+      lastActivitySyncMs = 0;
       if (curUser) {
         try {
           sessionStorage.removeItem(`diary_passcode_${curUser.uid}`);
         } catch (e) {
           console.warn("[auth] sessionStorage 접근 실패:", e);
         }
+        await clearActivityBeforeLogout(curUser.uid);
       }
       logout();
     });
@@ -393,14 +439,17 @@ export function initAuth() {
   }
 
   if (passcodeCancelBtn) {
-    passcodeCancelBtn.addEventListener("click", () => {
+    passcodeCancelBtn.addEventListener("click", async () => {
       const curUser = getCurrentUser();
+      isAppUnlocked = false;
+      lastActivitySyncMs = 0;
       if (curUser) {
         try {
           sessionStorage.removeItem(`diary_passcode_${curUser.uid}`);
         } catch (e) {
           console.warn("[auth] sessionStorage 접근 실패:", e);
         }
+        await clearActivityBeforeLogout(curUser.uid);
       }
       closeModal(passcodeModal);
       logout();

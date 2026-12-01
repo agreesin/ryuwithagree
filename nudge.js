@@ -345,6 +345,8 @@ export async function triggerQuickNudge(type = "free", triggerBtn = null) {
     sendPushToPartner({
       title: pushTitle,
       message,
+      privateTitle: "💌 류이어리",
+      privateMessage: "새로운 알림이 도착했습니다.",
     }).catch((err) => {
       console.warn("[nudge] 백그라운드 푸시 전송 경고:", err);
     });

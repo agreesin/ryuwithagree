@@ -8,7 +8,7 @@ import { getCurrentUser, isMyContent, getUserDisplayName } from "./state.js";
 import {
   app,
   saveUserFcmToken,
-  getPartnerFcmTokens,
+  getPartnerPushInfo,
   getMyFcmTokens,
 } from "./store.js";
 import {
@@ -26,6 +26,7 @@ const FCM_VAPID_KEY =
 const PUSH_PROXY_URL = "https://silent-mud-06b5.ehd8109.workers.dev";
 const MAX_STORED_READ_IDS = 300;
 const MAX_NOTIFICATION_ITEMS = 100;
+const PREVIEW_ACTIVE_WINDOW_MS = 10 * 60 * 1000; // 잠금해제 후 최근 10분 이내 활동 시에만 푸시 미리보기 허용
 
 const toastContainer = document.getElementById("toast-container");
 const notifBellBtn = document.getElementById("notif-bell-btn");
@@ -178,16 +179,23 @@ async function initFcm() {
   fcmMessaging = getMessaging(app);
 
   onMessage(fcmMessaging, (payload) => {
-    if (Date.now() - lastFirestoreNotifTime < 6000) return;
-
     const title = payload.notification?.title || payload.data?.title || "류이어리";
     const message =
       payload.notification?.body ||
       payload.data?.body ||
       payload.data?.message ||
       "새 소식이 도착했습니다 ✨";
+    const isTestPush = title.includes("테스트");
+
+    // 포그라운드에서 Firestore 리스너가 이미 인앱 토스트를 띄운 경우 중복 억제
+    if (!isTestPush && Date.now() - lastFirestoreNotifTime < 6000) return;
+
     showToastNotification(`${title}: ${message}`, "🔔");
-    showSystemNotification(title, message);
+
+    // 앱을 보고 있는 중에는 OS 알림을 중복 생성하지 않음 (테스트 푸시·비활성 탭만 예외)
+    if (isTestPush || document.visibilityState !== "visible") {
+      showSystemNotification(title, message);
+    }
   });
 
   await refreshPushStatus();
@@ -425,23 +433,41 @@ export function showSystemNotification(title, body) {
   }
 }
 
-export async function sendPushToPartner({ title, message, targetTokens = null }) {
+export async function sendPushToPartner({
+  title,
+  message,
+  privateTitle = "💌 류이어리",
+  privateMessage = "새로운 소식이 도착했습니다.",
+  targetTokens = null,
+}) {
   if (!PUSH_PROXY_URL) return;
 
   const curUser = getCurrentUser();
-  const tokens = Array.isArray(targetTokens)
-    ? targetTokens
-    : await getPartnerFcmTokens(curUser?.uid);
+  let tokens;
+  let allowPreview = true;
+
+  if (Array.isArray(targetTokens)) {
+    tokens = targetTokens;
+  } else {
+    const info = await getPartnerPushInfo(curUser?.uid);
+    tokens = info.tokens;
+    const lastActiveAt = Number(info.lastActiveAt) || 0;
+    // 상대방이 최근 10분 이내 잠금해제·활동한 경우에만 내용 미리보기 포함 (그 외에는 안전 우선 숨김)
+    allowPreview = lastActiveAt > 0 && Date.now() - lastActiveAt <= PREVIEW_ACTIVE_WINDOW_MS;
+  }
 
   if (!tokens || tokens.length === 0) return;
+
+  const finalTitle = allowPreview ? title : privateTitle || "💌 류이어리";
+  const finalMessage = allowPreview ? message : privateMessage || "새로운 소식이 도착했습니다.";
 
   const res = await fetch(PUSH_PROXY_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       tokens,
-      title,
-      message,
+      title: finalTitle,
+      message: finalMessage,
       url: getAppBaseUrl(),
     }),
   });
@@ -822,12 +848,10 @@ export function checkNewUpdates(entries) {
 
       if (currentUser && !isMyEntry && entry.createdAt > appStartTime - 5000) {
         const authorName = getUserDisplayName(entryUid, entry.author || "상대방");
-        const title = "📖 새로운 일기 등록!";
         const body = `${authorName}님이 새 일기를 남겼습니다.`;
 
         lastFirestoreNotifTime = Date.now();
         showToastNotification(body, "💌");
-        showSystemNotification(title, body);
         startTitleBlink("새 일기가 도착했습니다!");
       }
     }
@@ -841,12 +865,10 @@ export function checkNewUpdates(entries) {
 
         if (currentUser && !isMyComment && comment.createdAt > appStartTime - 5000) {
           const commentAuthor = getUserDisplayName(commentUid, comment.author || "상대방");
-          const title = "💬 새로운 댓글 도착!";
           const body = `${commentAuthor}: ${comment.text.substring(0, 30)}${comment.text.length > 30 ? "..." : ""}`;
 
           lastFirestoreNotifTime = Date.now();
           showToastNotification(body, "💌");
-          showSystemNotification(title, body);
           startTitleBlink("새 댓글이 도착했습니다!");
         }
       }
@@ -886,11 +908,9 @@ export function updateQuestionNotifications(qDocs) {
         knownQuestionAnsKeys.add(key);
         if (currentUser && ansUid !== currentUser.uid && (ansData.updatedAt || 0) > appStartTime - 5000) {
           const authorName = getUserDisplayName(ansUid, ansData.author || "상대방");
-          const title = "💌 오늘의 질문 답변 도착!";
           const body = `${authorName}님이 '${badgeText}' 문답에 답변을 등록했습니다.`;
           lastFirestoreNotifTime = Date.now();
           showToastNotification(body, "💌");
-          showSystemNotification(title, body);
           startTitleBlink("새 문답 답변이 도착했습니다!");
         }
       }
@@ -902,12 +922,10 @@ export function updateQuestionNotifications(qDocs) {
         knownQuestionCommentKeys.add(key);
         if (currentUser && comment.uid !== currentUser.uid && (comment.createdAt || 0) > appStartTime - 5000) {
           const authorName = getUserDisplayName(comment.uid, comment.author || "상대방");
-          const title = "💬 오늘의 질문 한마디 도착!";
           const preview = comment.text.substring(0, 30);
           const body = `${authorName}: "${preview}${comment.text.length > 30 ? "..." : ""}"`;
           lastFirestoreNotifTime = Date.now();
           showToastNotification(body, "💬");
-          showSystemNotification(title, body);
           startTitleBlink("새 한마디가 도착했습니다!");
         }
       }

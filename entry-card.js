@@ -81,9 +81,15 @@ function createReactionBar(entry) {
       try {
         const res = await toggleReaction(entry.id, emoji);
         if (res && res.isAdded && !isMyContent(entry)) {
+          const myName = getUserDisplayName(
+            currentUser?.uid,
+            currentUser?.displayName || "참여자"
+          );
           sendPushToPartner({
-            title: "💌 류이어리 새 반응",
-            message: `일기에 ${emoji} 공감이 도착했습니다.`,
+            title: "💌 새 공감 반응",
+            message: `${myName}님이 일기에 ${emoji} 공감을 남겼습니다.`,
+            privateTitle: "💌 류이어리",
+            privateMessage: "새 반응이 도착했습니다.",
           }).catch(() => {});
         }
       } catch (err) {
