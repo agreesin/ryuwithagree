@@ -369,7 +369,7 @@ export function render(entries = cachedRawEntries) {
     if (remaining > 0) {
       loadMoreContainer.hidden = false;
       if (loadMoreCount) {
-        loadMoreCount.textContent = `(${remaining}개 더보기 ⬇️)`;
+        loadMoreCount.textContent = `(${remaining}개)`;
       }
     } else {
       loadMoreContainer.hidden = true;

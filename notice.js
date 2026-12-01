@@ -10,7 +10,7 @@ import {
   removeNotice,
 } from "./store.js";
 import { getCurrentUser, getUserDisplayName } from "./state.js";
-import { showError, showConfirmDialog } from "./ui.js";
+import { showError, showConfirmDialog, UI_ICONS } from "./ui.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
 
 const STORAGE_KEY_NOTICE_FOLDED = "diary_notice_folded";
@@ -49,7 +49,7 @@ function applyFoldState() {
   if (noticeFormWrapper && isFolded) noticeFormWrapper.hidden = true;
   if (noticeArea) noticeArea.classList.toggle("folded", isFolded);
   if (toggleNoticesBtn) {
-    toggleNoticesBtn.textContent = isFolded ? "▼" : "▲";
+    toggleNoticesBtn.innerHTML = isFolded ? UI_ICONS.chevronDown : UI_ICONS.chevronUp;
     toggleNoticesBtn.title = isFolded ? "공지 펼치기" : "공지 접기";
     toggleNoticesBtn.setAttribute("aria-expanded", String(!isFolded));
   }

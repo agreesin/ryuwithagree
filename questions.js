@@ -361,7 +361,7 @@ export function getTodayQuestion(ddayItems = [], targetDate = new Date()) {
 
   return {
     id: `daily-q-${dayHash % 999 + 1}`,
-    badge: `💌 오늘의 질문 (함께한 지 D+${coupleDays})`,
+    badge: `오늘의 질문 · D+${coupleDays}`,
     text: selected.text,
     coupleDays,
   };
@@ -508,7 +508,7 @@ export function getQuestionByOrder(order = 1, coupleDays = 30, targetDate = new 
     id: `order_${safeOrder}`,
     order: safeOrder,
     isSpecial: false,
-    badge: `💌 Q.${safeOrder} (함께한 지 D+${safeDays})`,
+    badge: `Q.${safeOrder} · D+${safeDays}`,
     text: questionItem.text,
     coupleDays: safeDays,
   };

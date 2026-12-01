@@ -24,7 +24,7 @@ import {
   DEFAULT_COLOR,
   DEFAULT_LINE_WIDTH,
 } from "./draw.js";
-import { showError, showConfirmDialog, normalizeMood } from "./ui.js";
+import { showError, showConfirmDialog, normalizeMood, UI_ICONS } from "./ui.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
 
 const STORAGE_KEY_DRAFT = "diary_editor_draft_v1";
@@ -289,7 +289,7 @@ function renderPhotoPreviews() {
   const maxSlots = getMaxPhotoSlots();
   photoPreviewWrap.hidden = false;
   if (photoCountBadge) {
-    photoCountBadge.textContent = `📷 사진 (${attachedPhotos.length}/${maxSlots})`;
+    photoCountBadge.textContent = `사진 (${attachedPhotos.length}/${maxSlots})`;
   }
   if (photoAddMoreBtn) {
     const isFull = attachedPhotos.length >= maxSlots;
@@ -354,9 +354,9 @@ function resetEditorForm({ collapse = true } = {}) {
   const defaults = resetCanvas();
   syncDrawingToolbarUI(defaults);
   if (drawingContainer) drawingContainer.hidden = true;
-  if (drawToggleBtn) drawToggleBtn.textContent = "🎨 그림 그리기";
+  if (drawToggleBtn) drawToggleBtn.innerHTML = `${UI_ICONS.brush}<span>그림 그리기</span>`;
 
-  if (editorHeaderTitle) editorHeaderTitle.textContent = "✏️ 오늘의 일기 쓰기";
+  if (editorHeaderTitle) editorHeaderTitle.textContent = "오늘의 일기 쓰기";
   if (saveButton) saveButton.textContent = "저장";
   if (cancelEditBtn) cancelEditBtn.hidden = true;
   if (editorSection) editorSection.classList.remove("is-editing");
@@ -401,9 +401,9 @@ function openEntryForEdit(entry) {
   const defaults = resetCanvas();
   syncDrawingToolbarUI(defaults);
   if (drawingContainer) drawingContainer.hidden = true;
-  if (drawToggleBtn) drawToggleBtn.textContent = "🎨 새 그림 추가";
+  if (drawToggleBtn) drawToggleBtn.innerHTML = `${UI_ICONS.brush}<span>새 그림 추가</span>`;
 
-  if (editorHeaderTitle) editorHeaderTitle.textContent = "✏️ 일기 수정 중";
+  if (editorHeaderTitle) editorHeaderTitle.textContent = "일기 수정 중";
   if (saveButton) saveButton.textContent = "수정 완료";
   if (cancelEditBtn) cancelEditBtn.hidden = false;
   if (editorSection) editorSection.classList.add("is-editing");
@@ -564,7 +564,7 @@ export function initEditor() {
       setEditorExpanded(true);
       if (drawingContainer && drawingContainer.hidden) {
         drawingContainer.hidden = false;
-        if (drawToggleBtn) drawToggleBtn.textContent = "🎨 그림 접기";
+        if (drawToggleBtn) drawToggleBtn.innerHTML = `${UI_ICONS.brush}<span>그림 접기</span>`;
       }
     });
   }
@@ -728,7 +728,9 @@ export function initEditor() {
         return;
       }
       drawingContainer.hidden = !willOpen;
-      drawToggleBtn.textContent = willOpen ? "🎨 그림 접기" : "🎨 그림 그리기";
+      drawToggleBtn.innerHTML = willOpen
+        ? `${UI_ICONS.brush}<span>그림 접기</span>`
+        : `${UI_ICONS.brush}<span>그림 그리기</span>`;
     });
   }
 

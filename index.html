@@ -19,7 +19,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="류이어리" />
     <link rel="apple-touch-icon" href="icons/icon-192.png" />
-    <meta name="theme-color" content="#e66d7b" />
+    <meta name="theme-color" content="#FAF7F2" />
 
     <!-- 초기 다크 모드 깜빡임 방지(FOUC 차단) -->
     <script>
@@ -33,7 +33,7 @@
               window.matchMedia("(prefers-color-scheme: dark)").matches);
           document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
           var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta && dark) meta.setAttribute("content", "#1c1519");
+          if (meta) meta.setAttribute("content", dark ? "#151311" : "#FAF7F2");
         } catch (e) {}
       })();
     </script>
@@ -47,7 +47,7 @@
     />
     <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css" />
 
-    <link rel="stylesheet" href="style.css?v=20261130_1" />
+    <link rel="stylesheet" href="style.css?v=20261201_2" />
   </head>
 
   <body>
@@ -57,8 +57,8 @@
     <!-- 오프라인 모드 상태 알림 배너 -->
     <div id="offline-banner" class="offline-banner" role="status" hidden>
       <div class="offline-banner-content">
-        <span class="offline-icon" aria-hidden="true">☁️</span>
-        <span class="offline-text">오프라인 모드입니다. 작성한 일기와 댓글은 기기에 안전하게 보관되며, 연결 시 자동 동기화됩니다.</span>
+        <span class="offline-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M22.61 16.95A5 5 0 0 0 18 10h-1.26a8 8 0 0 0-7.05-6M5 5a8 8 0 0 0 4 15h9a5 5 0 0 0 1.7-.3"/><line x1="2" x2="22" y1="2" y2="22"/></svg></span>
+        <span class="offline-text">오프라인 모드입니다. 작성한 일기와 댓글은 기기에 보관되며 연결 시 자동 동기화됩니다.</span>
       </div>
     </div>
 
@@ -77,7 +77,7 @@
           aria-label="월간 레포트 열기"
           hidden
         >
-          <span class="monthly-report-icon" aria-hidden="true">📊</span>
+          <span class="monthly-report-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg></span>
           <span class="monthly-report-text">월간 레포트</span>
           <span id="monthly-report-badge" class="monthly-report-badge" hidden>NEW</span>
         </button>
@@ -94,7 +94,7 @@
           aria-label="다크 모드로 전환"
           aria-pressed="false"
         >
-          <span id="theme-toggle-icon" aria-hidden="true">🌙</span>
+          <span id="theme-toggle-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
         </button>
 
         <!-- 알림 센터: 인증 완료 사용자에게만 표시 -->
@@ -108,7 +108,7 @@
             aria-expanded="false"
             aria-controls="notif-dropdown"
           >
-            <span id="notif-bell-icon" class="notif-bell-icon" aria-hidden="true">🔔</span>
+            <span id="notif-bell-icon" class="notif-bell-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
             <span id="notif-badge" class="notif-badge" hidden>0</span>
           </button>
 
@@ -116,7 +116,7 @@
           <div id="notif-dropdown" class="notif-dropdown" role="region" aria-label="알림 센터" hidden>
             <div class="notif-dropdown-header">
               <div class="notif-dropdown-title-wrap">
-                <span class="notif-dropdown-title">🔔 알림 센터</span>
+                <span class="notif-dropdown-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> 알림 센터</span>
                 <span id="notif-unread-count" class="notif-unread-count" hidden></span>
               </div>
               <div class="notif-dropdown-actions">
@@ -131,7 +131,7 @@
               </div>
             </div>
             <div id="notif-list-wrapper" class="notif-list-wrapper">
-              <p id="notif-empty" class="notif-empty">최근 알림이 없습니다 💌</p>
+              <p id="notif-empty" class="notif-empty">최근 알림이 없습니다</p>
               <ul id="notif-list" class="notif-list"></ul>
             </div>
           </div>
@@ -143,9 +143,11 @@
       <!-- 에러 배너 -->
       <p id="error-banner" class="error-banner" role="alert" hidden></p>
 
-      <!-- 로그인 전 화면 -->
+      <!-- 로그인 전 화면 (독립출판 저널 표지 스타일) -->
       <section id="login-area" class="login-area">
-        <div class="login-hero-icon" aria-hidden="true">💌</div>
+        <span class="login-eyebrow">PRIVATE JOURNAL</span>
+        <div class="login-hero-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></div>
+        <h2 class="login-brand-title">류이어리</h2>
         <p class="login-message">허용된 사람만 볼 수 있는 일기장입니다.</p>
         <div id="auth-status" class="auth-status-box" role="alert" style="display: none"></div>
         <button id="login-button" class="login-button" type="button">
@@ -158,7 +160,7 @@
         <!-- 모바일 PWA 당겨서 새로고침 인디케이터 -->
         <div id="ptr-indicator" class="ptr-indicator" aria-hidden="true">
           <div class="ptr-content">
-            <span id="ptr-icon" class="ptr-icon">💖</span>
+            <span id="ptr-icon" class="ptr-icon"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></span>
             <span id="ptr-text" class="ptr-text">당겨서 새로고침</span>
           </div>
         </div>
@@ -167,7 +169,7 @@
         <section id="notice-area" class="notice-area" aria-label="공지사항">
           <div class="notice-header">
             <div class="notice-title-wrap">
-              <span class="notice-icon" aria-hidden="true">📢</span>
+              <span class="notice-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg></span>
               <span class="notice-title">공지사항</span>
               <span id="notice-count" class="notice-count"></span>
             </div>
@@ -181,7 +183,7 @@
                 aria-expanded="true"
                 aria-controls="notice-list"
               >
-                ▲
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
               </button>
             </div>
           </div>
@@ -214,16 +216,16 @@
             type="button"
             title="프로필 사진 및 닉네임 설정"
           >
-            <span id="who-am-i-avatar" class="who-avatar">👤</span>
+            <span id="who-am-i-avatar" class="who-avatar"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
             <span class="who-text-wrap">
-              <span class="who-label">쓰는 사람:</span>
+              <span class="who-label">쓰는 사람</span>
               <strong id="who-am-i"></strong>
-              <span class="who-edit-badge" aria-hidden="true">✏️</span>
+              <span class="who-edit-badge" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
             </span>
           </button>
           <div class="who-right-actions">
             <button id="free-nudge-btn" class="free-nudge-btn" type="button" title="상대방 콕 찌르기">
-              <span class="nudge-btn-finger" aria-hidden="true">👉</span>
+              <span class="nudge-btn-finger" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg></span>
               <span class="free-nudge-text">콕 찌르기</span>
               <span id="free-nudge-quota-badge" class="nudge-quota-badge">5/5</span>
             </button>
@@ -241,7 +243,8 @@
             aria-selected="true"
             aria-controls="feed-view-section"
           >
-            📜 피드 보기
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg>
+            <span>피드</span>
           </button>
           <button
             id="view-tab-cal"
@@ -251,7 +254,8 @@
             aria-selected="false"
             aria-controls="calendar-view-section"
           >
-            📅 달력 보기
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span>달력</span>
           </button>
           <button
             id="view-tab-question"
@@ -261,7 +265,8 @@
             aria-selected="false"
             aria-controls="question-view-section"
           >
-            💌 오늘의 질문
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            <span>오늘의 질문</span>
           </button>
         </div>
 
@@ -270,16 +275,16 @@
           <!-- 오늘 일기 재촉 콕 찌르기 배너 -->
           <div id="diary-nudge-banner" class="diary-nudge-banner" hidden>
             <div class="diary-nudge-content">
-              <span class="diary-nudge-icon" aria-hidden="true">📖</span>
+              <span class="diary-nudge-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
               <div class="diary-nudge-text-wrap">
                 <span class="diary-nudge-desc">
-                  <strong id="diary-nudge-partner-name" class="diary-nudge-title">상대방</strong>님이 오늘 아직 일기를 작성하지 않았어요!
+                  <strong id="diary-nudge-partner-name" class="diary-nudge-title">상대방</strong>님이 오늘 아직 일기를 작성하지 않았어요.
                 </span>
               </div>
             </div>
             <button type="button" id="diary-nudge-btn" class="diary-nudge-btn" title="일기 쓰라고 콕 찌르기">
-              <span class="nudge-btn-finger" aria-hidden="true">👉</span>
-              <span class="diary-nudge-btn-text">일기 콕 찌르기</span>
+              <span class="nudge-btn-finger" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg></span>
+              <span class="diary-nudge-btn-text">콕 찌르기</span>
               <span id="diary-nudge-quota-badge" class="nudge-quota-badge">5/5</span>
             </button>
           </div>
@@ -293,8 +298,8 @@
               aria-expanded="false"
               aria-controls="editor-section"
             >
-              <span class="composer-compact-icon" aria-hidden="true">✏️</span>
-              <span class="composer-compact-placeholder">오늘 하루를 기록해 보세요...</span>
+              <span class="composer-compact-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
+              <span class="composer-compact-placeholder">오늘의 기록을 남겨보세요...</span>
             </button>
             <div class="composer-compact-quick">
               <button
@@ -304,7 +309,7 @@
                 title="사진 첨부하며 일기 쓰기"
                 aria-label="사진 첨부하며 일기 쓰기"
               >
-                📷
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
               </button>
               <button
                 type="button"
@@ -313,7 +318,7 @@
                 title="그림 그리며 일기 쓰기"
                 aria-label="그림 그리며 일기 쓰기"
               >
-                🎨
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
               </button>
             </div>
           </div>
@@ -321,7 +326,7 @@
           <!-- 일기 작성 / 수정 에디터 -->
           <section id="editor-section" class="editor" hidden aria-label="일기 작성 영역">
             <div class="editor-top-bar">
-              <h2 id="editor-header-title" class="editor-header-title">✏️ 오늘의 일기 쓰기</h2>
+              <h2 id="editor-header-title" class="editor-header-title">오늘의 일기 쓰기</h2>
               <button
                 type="button"
                 id="editor-collapse-btn"
@@ -329,13 +334,13 @@
                 title="에디터 접기"
                 aria-label="에디터 접기"
               >
-                접기 ✕
+                접기
               </button>
             </div>
 
             <!-- 임시저장 복구 안내 배너 -->
             <div id="draft-restore-banner" class="draft-restore-banner" hidden>
-              <span>💾 임시저장된 일기를 이어서 작성 중입니다.</span>
+              <span>임시저장된 일기를 이어서 작성 중입니다.</span>
               <button type="button" id="draft-discard-btn" class="draft-discard-btn">초기화</button>
             </div>
 
@@ -370,38 +375,40 @@
             <!-- 미디어 첨부 버튼 그룹 (사진 + 그림 동시 첨부 지원) -->
             <div class="editor-media-buttons">
               <button id="photo-toggle-btn" class="media-btn photo-btn" type="button">
-                📷 사진 첨부
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+                <span>사진 첨부</span>
               </button>
               <input type="file" id="photo-file-input" accept="image/*" multiple style="display: none" />
               <button id="draw-toggle-btn" class="media-btn draw-btn" type="button">
-                🎨 그림 그리기
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>
+                <span>그림 그리기</span>
               </button>
             </div>
 
             <!-- 첨부된 사진 다중 미리보기 영역 -->
             <div id="photo-preview-wrap" class="photo-preview-wrap" hidden>
               <div class="photo-preview-header">
-                <span id="photo-count-badge" class="photo-count-badge">📷 사진 (0/5)</span>
+                <span id="photo-count-badge" class="photo-count-badge">사진 (0/5)</span>
                 <div class="photo-preview-actions">
                   <button type="button" id="photo-add-more-btn" class="photo-mini-btn add">+ 사진 추가</button>
                   <button type="button" id="photo-clear-all-btn" class="photo-mini-btn clear">전체 삭제</button>
                 </div>
               </div>
               <div id="photo-preview-list" class="photo-preview-list"></div>
-              <span class="photo-compressed-badge">✨ 최대 5장 고화질 자동 압축 · 그림과 함께 첨부 가능</span>
+              <span class="photo-compressed-badge">최대 5장 자동 압축 · 그림과 함께 첨부 가능</span>
             </div>
 
             <!-- 접이식 그림판 영역 -->
             <div id="drawing-container" class="drawing-container" hidden>
               <div class="drawing-toolbar">
                 <div class="tool-group">
-                  <button type="button" id="tool-pen" class="tool-btn active">✏️ 펜</button>
-                  <button type="button" id="tool-eraser" class="tool-btn">🧹 지우개</button>
+                  <button type="button" id="tool-pen" class="tool-btn active">펜</button>
+                  <button type="button" id="tool-eraser" class="tool-btn">지우개</button>
                 </div>
                 <div class="tool-group colors-group" role="group" aria-label="펜 색상 선택">
                   <input type="color" id="tool-color-picker" class="color-picker" value="#333333" title="직접 색상 선택" aria-label="직접 색상 선택" />
                   <button type="button" class="color-chip active" data-color="#333333" style="background-color: #333333" title="검정" aria-label="검정색"></button>
-                  <button type="button" class="color-chip" data-color="#e66d7b" style="background-color: #e66d7b" title="핑크" aria-label="핑크색"></button>
+                  <button type="button" class="color-chip" data-color="#b85d5b" style="background-color: #b85d5b" title="테라코타" aria-label="테라코타색"></button>
                   <button type="button" class="color-chip" data-color="#3b82f6" style="background-color: #3b82f6" title="파랑" aria-label="파란색"></button>
                   <button type="button" class="color-chip" data-color="#10b981" style="background-color: #10b981" title="초록" aria-label="초록색"></button>
                   <button type="button" class="color-chip" data-color="#f59e0b" style="background-color: #f59e0b" title="노랑" aria-label="노란색"></button>
@@ -412,9 +419,9 @@
                   <button type="button" class="size-btn" data-size="16" title="굵게" aria-label="굵은 펜">●</button>
                 </div>
                 <div class="tool-group action-group">
-                  <button type="button" id="tool-undo" class="tool-btn action-btn" title="실행취소" disabled>↩ 취소</button>
-                  <button type="button" id="tool-redo" class="tool-btn action-btn" title="다시 실행" disabled>↪ 다시</button>
-                  <button type="button" id="tool-clear" class="tool-btn action-btn" title="전체 지우기">🗑️ 지우기</button>
+                  <button type="button" id="tool-undo" class="tool-btn action-btn" title="실행취소" disabled>되돌리기</button>
+                  <button type="button" id="tool-redo" class="tool-btn action-btn" title="다시 실행" disabled>다시</button>
+                  <button type="button" id="tool-clear" class="tool-btn action-btn" title="전체 지우기">비우기</button>
                 </div>
               </div>
               <div class="canvas-wrapper">
@@ -436,7 +443,7 @@
           <section class="entries timeline-section">
             <div class="timeline-header">
               <div class="timeline-title-wrap">
-                <span class="timeline-icon" aria-hidden="true">📖</span>
+                <span class="timeline-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></span>
                 <h2 class="timeline-title">우리의 일기</h2>
                 <span id="timeline-total-count" class="timeline-count">0</span>
               </div>
@@ -447,7 +454,7 @@
                 aria-expanded="false"
                 aria-controls="search-filter-body"
               >
-                <span aria-hidden="true">🔍</span>
+                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <span>검색 · 필터</span>
                 <span id="search-active-badge" class="search-active-badge" hidden>0</span>
               </button>
@@ -456,7 +463,7 @@
             <!-- 실시간 검색 및 필터 패널 (기본 접힘) -->
             <section id="search-filter-body" class="search-filter-section" hidden>
               <div class="search-box">
-                <span class="search-icon" aria-hidden="true">🔍</span>
+                <span class="search-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
                 <input
                   type="text"
                   id="search-input"
@@ -499,11 +506,11 @@
             </section>
 
             <p id="empty-message" class="empty-message" hidden>
-              아직 작성된 일기가 없습니다. 첫 일기를 남겨보세요! 💖
+              아직 작성된 일기가 없습니다. 첫 기록을 남겨보세요.
             </p>
 
             <div id="empty-search-wrap" class="empty-search-wrap" hidden>
-              <p class="empty-search-text">조건에 맞는 일기를 찾지 못했어요 🔍</p>
+              <p class="empty-search-text">조건에 맞는 일기를 찾지 못했습니다.</p>
               <button type="button" id="empty-reset-filter-btn" class="empty-reset-filter-btn">
                 필터 초기화
               </button>
@@ -515,7 +522,7 @@
             <div id="load-more-container" class="load-more-container" hidden>
               <button type="button" id="load-more-btn" class="load-more-btn">
                 <span>이전 일기 더보기</span>
-                <span id="load-more-count" class="load-more-count">⬇️</span>
+                <span id="load-more-count" class="load-more-count"></span>
               </button>
             </div>
           </section>
@@ -526,13 +533,13 @@
           <div class="calendar-card">
             <div class="cal-nav-bar">
               <div class="cal-nav-month-group">
-                <button type="button" id="cal-prev-btn" class="cal-nav-btn" title="이전 달" aria-label="이전 달">◀</button>
+                <button type="button" id="cal-prev-btn" class="cal-nav-btn" title="이전 달" aria-label="이전 달"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
                 <h2 id="cal-month-title" class="cal-month-title">2026년 11월</h2>
-                <button type="button" id="cal-next-btn" class="cal-nav-btn" title="다음 달" aria-label="다음 달">▶</button>
+                <button type="button" id="cal-next-btn" class="cal-nav-btn" title="다음 달" aria-label="다음 달"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
               </div>
               <div class="cal-nav-util-group">
                 <button type="button" id="cal-today-btn" class="cal-today-btn">오늘</button>
-                <button type="button" id="cal-report-btn" class="cal-report-btn" title="이 달의 월간 레포트">📊 레포트</button>
+                <button type="button" id="cal-report-btn" class="cal-report-btn" title="이 달의 월간 레포트"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg><span>레포트</span></button>
               </div>
             </div>
 
@@ -551,16 +558,16 @@
 
           <div class="cal-selected-section">
             <div class="cal-selected-header-wrap">
-              <h3 id="cal-selected-date-title" class="cal-selected-date-title">📅 선택된 날짜의 기록</h3>
+              <h3 id="cal-selected-date-title" class="cal-selected-date-title">선택된 날짜의 기록</h3>
               <button type="button" id="cal-add-event-btn" class="cal-add-event-btn" title="선택한 날짜에 새 일정 추가">
-                <span>➕ 일정 추가</span>
+                <span>+ 일정 추가</span>
               </button>
             </div>
             <div id="cal-selected-events-wrap" class="cal-selected-events-wrap" hidden></div>
             <div id="cal-selected-empty-wrap" class="cal-selected-empty-wrap" hidden>
-              <p id="cal-selected-empty" class="cal-selected-empty">이 날짜에 작성된 일기나 일정이 없습니다. 🍃</p>
+              <p id="cal-selected-empty" class="cal-selected-empty">이 날짜에 작성된 일기나 일정이 없습니다.</p>
               <button type="button" id="cal-empty-add-event-btn" class="cal-empty-add-event-btn">
-                <span>🌟 이 날짜에 일정 추가하기</span>
+                <span>+ 이 날짜에 일정 추가하기</span>
               </button>
             </div>
             <ul id="cal-selected-entries-list" class="cal-selected-entries-list"></ul>
@@ -573,22 +580,22 @@
             <div class="dq-card">
               <div id="dq-history-banner" class="dq-history-banner" hidden>
                 <div class="dq-hbanner-left">
-                  <span class="dq-hbanner-icon" aria-hidden="true">📖</span>
+                  <span class="dq-hbanner-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></span>
                   <span class="dq-hbanner-text">과거에 완료된 문답을 열람 중입니다.</span>
                 </div>
                 <button type="button" id="dq-history-banner-latest-btn" class="dq-hbanner-btn">
-                  <span>최신 질문으로 돌아가기 ↩️</span>
+                  <span>최신 질문으로 돌아가기</span>
                 </button>
               </div>
 
               <div class="dq-header">
-                <span id="dq-badge" class="dq-badge">💌 Q.1</span>
+                <span id="dq-badge" class="dq-badge">Q.1</span>
                 <div class="dq-header-actions">
                   <button type="button" id="dq-latest-btn" class="dq-latest-btn" title="진행 중인 최신 질문으로 돌아가기" hidden>
-                    <span>↩️ 최신 질문</span>
+                    <span>최신 질문</span>
                   </button>
                   <button type="button" id="dq-history-btn" class="dq-history-btn" title="완료된 문답 보관함">
-                    <span>📚 지난 문답</span>
+                    <span>지난 문답</span>
                     <span id="dq-history-count" class="dq-history-count">0</span>
                   </button>
                 </div>
@@ -601,10 +608,10 @@
                 <div class="dq-answer-box my-box">
                   <div class="dq-box-header">
                     <span class="dq-box-user">
-                      <span id="dq-my-avatar" class="dq-avatar">👤</span>
+                      <span id="dq-my-avatar" class="dq-avatar"></span>
                       <strong id="dq-my-name">나의 답변</strong>
                     </span>
-                    <button type="button" id="dq-edit-btn" class="dq-edit-btn" hidden>✏️ 수정</button>
+                    <button type="button" id="dq-edit-btn" class="dq-edit-btn" hidden>수정</button>
                   </div>
                   <div id="dq-my-form" class="dq-form">
                     <textarea
@@ -616,7 +623,7 @@
                     ></textarea>
                     <div class="dq-form-actions">
                       <button type="button" id="dq-edit-cancel-btn" class="dq-edit-cancel-btn" hidden>취소</button>
-                      <button type="button" id="dq-submit-btn" class="dq-submit-btn">답변 남기기 💌</button>
+                      <button type="button" id="dq-submit-btn" class="dq-submit-btn">답변 남기기</button>
                     </div>
                   </div>
                   <div id="dq-my-display" class="dq-display" hidden>
@@ -624,22 +631,22 @@
                   </div>
                 </div>
 
-                <!-- 상대방 답변 영역 (블라인드 락 🔒) -->
+                <!-- 상대방 답변 영역 (블라인드 락) -->
                 <div class="dq-answer-box partner-box">
                   <div class="dq-box-header">
                     <span class="dq-box-user">
-                      <span id="dq-partner-avatar" class="dq-avatar">💖</span>
+                      <span id="dq-partner-avatar" class="dq-avatar"></span>
                       <strong id="dq-partner-name">상대방의 답변</strong>
                     </span>
                   </div>
                   <div id="dq-partner-locked" class="dq-blind-card">
-                    <div id="dq-lock-icon" class="dq-lock-icon" aria-hidden="true">🔒</div>
+                    <div id="dq-lock-icon" class="dq-lock-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
                     <strong id="dq-lock-title" class="dq-lock-title">상대방이 아직 작성하지 않았어요</strong>
-                    <p id="dq-lock-desc" class="dq-lock-desc">내 답변을 먼저 남겨보세요!</p>
+                    <p id="dq-lock-desc" class="dq-lock-desc">내 답변을 먼저 남겨보세요.</p>
                     <div id="dq-partner-nudge-wrap" class="dq-partner-nudge-wrap" hidden>
                       <button type="button" id="dq-nudge-btn" class="dq-nudge-btn" title="상대방 콕 찔러서 재촉하기">
-                        <span class="nudge-btn-finger" aria-hidden="true">👉</span>
-                        <span class="nudge-btn-text">콕 찔러서 재촉하기</span>
+                        <span class="nudge-btn-finger" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg></span>
+                        <span class="nudge-btn-text">콕 찌르기</span>
                         <span id="dq-nudge-quota-badge" class="nudge-quota-badge">5/5</span>
                       </button>
                     </div>
@@ -652,11 +659,11 @@
 
               <div id="dq-next-question-wrap" class="dq-next-question-wrap" hidden>
                 <div class="dq-celebrate-box">
-                  <span class="dq-celebrate-icon" aria-hidden="true">🎉</span>
-                  <span class="dq-celebrate-text">두 사람 모두 답변을 완료했어요! 서로의 마음을 확인해 보세요.</span>
+                  <span class="dq-celebrate-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>
+                  <span class="dq-celebrate-text">두 사람 모두 답변을 완료했어요. 서로의 마음을 확인해 보세요.</span>
                 </div>
                 <button type="button" id="dq-advance-btn" class="dq-advance-btn">
-                  다음 질문 열기 💌
+                  다음 질문 열기
                 </button>
               </div>
 
@@ -664,19 +671,19 @@
                 <div class="dq-comments-divider"></div>
                 <div class="dq-comments-header">
                   <span class="dq-comments-title">
-                    <span class="dq-comments-icon" aria-hidden="true">💬</span>
+                    <span class="dq-comments-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></span>
                     <span>우리들의 한마디</span>
                   </span>
                   <span id="dq-comments-count" class="dq-comments-count">0</span>
                 </div>
 
                 <div id="dq-comments-locked-notice" class="dq-comments-notice" hidden>
-                  <span>🔒 두 사람 모두 답변을 남기면 댓글로 대화를 나눌 수 있어요!</span>
+                  <span>두 사람 모두 답변을 남기면 대화를 나눌 수 있어요.</span>
                 </div>
 
                 <div id="dq-comments-content" class="dq-comments-content" hidden>
                   <div id="dq-comments-empty" class="dq-comments-empty" hidden>
-                    두 사람만의 톡을 시작해보세요! 💬✨
+                    두 사람만의 짧은 대화를 시작해 보세요.
                   </div>
                   <ul id="dq-comments-list" class="dq-comments-list"></ul>
 
@@ -685,7 +692,7 @@
                       type="text"
                       id="dq-comment-input"
                       class="dq-comment-input"
-                      placeholder="메시지를 입력하세요... 💬"
+                      placeholder="메시지를 입력하세요..."
                       aria-label="오늘의 질문 한마디 입력"
                       maxlength="300"
                       autocomplete="off"
@@ -712,21 +719,21 @@
       aria-label="새 일기 쓰기"
       hidden
     >
-      <span aria-hidden="true">✏️</span>
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
     </button>
 
     <!-- 모바일 하단 고정 탭 네비게이션 바 -->
     <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="하단 탭 메뉴" hidden>
       <button type="button" class="bottom-nav-btn active" data-tab="feed" aria-selected="true">
-        <span class="bottom-nav-icon" aria-hidden="true">📜</span>
+        <span class="bottom-nav-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></span>
         <span class="bottom-nav-label">피드</span>
       </button>
       <button type="button" class="bottom-nav-btn" data-tab="cal" aria-selected="false">
-        <span class="bottom-nav-icon" aria-hidden="true">📅</span>
+        <span class="bottom-nav-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
         <span class="bottom-nav-label">달력</span>
       </button>
       <button type="button" class="bottom-nav-btn" data-tab="question" aria-selected="false">
-        <span class="bottom-nav-icon" aria-hidden="true">💌</span>
+        <span class="bottom-nav-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
         <span class="bottom-nav-label">질문</span>
       </button>
     </nav>
@@ -734,7 +741,7 @@
     <!-- 하단 푸터 (업데이트 내역 버튼) -->
     <footer id="app-footer" class="app-footer" hidden>
       <button id="changelog-btn" class="changelog-btn" type="button">
-        ✨ 업데이트 내역
+        업데이트 내역
       </button>
     </footer>
 
@@ -753,7 +760,8 @@
       hidden
     >
       <div class="modal-content passcode-modal-card">
-        <div class="modal-icon" aria-hidden="true">🔒</div>
+        <span class="passcode-eyebrow">PRIVATE JOURNAL</span>
+        <div class="modal-icon passcode-lock-badge" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
         <h2 id="passcode-modal-title" class="modal-title">암호를 대시오</h2>
         <p class="modal-desc">다이어리에 접근하려면 암호를 입력해야 합니다.</p>
         <form id="passcode-form" class="passcode-form">
@@ -787,7 +795,7 @@
       <div class="modal-content dday-modal-card">
         <div class="dday-modal-header">
           <div class="dday-title-wrap">
-            <span class="dday-header-icon" aria-hidden="true">📅</span>
+            <span class="dday-header-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
             <h2 id="dday-modal-title" class="dday-modal-title">기념일 & 일정 관리</h2>
           </div>
           <div class="dday-header-actions">
@@ -805,7 +813,7 @@
         <p class="dday-modal-desc">소중한 기념일, 생일 및 일정을 기록해 보세요.</p>
 
         <div class="dday-list-container">
-          <p id="dday-empty-text" class="dday-empty-text" hidden>등록된 기념일이 없습니다. 아래에서 추가해 보세요! 🎈</p>
+          <p id="dday-empty-text" class="dday-empty-text" hidden>등록된 기념일이 없습니다. 아래에서 추가해 보세요.</p>
           <div id="dday-list" class="dday-list"></div>
         </div>
 
@@ -876,7 +884,7 @@
       <div class="modal-content changelog-modal-card">
         <div class="changelog-modal-header">
           <div class="modal-title-wrap">
-            <span class="modal-icon" aria-hidden="true">✨</span>
+            <span class="modal-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg></span>
             <h2 id="changelog-modal-title" class="modal-title">업데이트 내역</h2>
           </div>
           <button id="changelog-close-btn" class="changelog-close-btn" type="button" title="닫기" aria-label="닫기">✕</button>
@@ -900,17 +908,17 @@
       <div class="modal-content report-modal-card">
         <div class="report-modal-header">
           <div class="report-month-picker">
-            <button type="button" id="report-prev-month-btn" class="report-month-nav-btn" title="이전 달" aria-label="이전 달">◀</button>
+            <button type="button" id="report-prev-month-btn" class="report-month-nav-btn" title="이전 달" aria-label="이전 달"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
             <h2 id="report-modal-month-title" class="report-modal-month-title">2026년 11월</h2>
-            <button type="button" id="report-next-month-btn" class="report-month-nav-btn" title="다음 달" aria-label="다음 달">▶</button>
+            <button type="button" id="report-next-month-btn" class="report-month-nav-btn" title="다음 달" aria-label="다음 달"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
           </div>
           <button id="report-close-btn" class="report-close-btn" type="button" title="닫기" aria-label="닫기">✕</button>
         </div>
 
         <div id="report-carousel" class="report-carousel">
           <div id="report-slides-wrapper" class="report-slides-wrapper"></div>
-          <button type="button" id="report-prev-slide" class="report-slide-nav-btn prev" title="이전 카드" aria-label="이전 카드">❮</button>
-          <button type="button" id="report-next-slide" class="report-slide-nav-btn next" title="다음 카드" aria-label="다음 카드">❯</button>
+          <button type="button" id="report-prev-slide" class="report-slide-nav-btn prev" title="이전 카드" aria-label="이전 카드">‹</button>
+          <button type="button" id="report-next-slide" class="report-slide-nav-btn next" title="다음 카드" aria-label="다음 카드">›</button>
         </div>
 
         <div id="report-dots" class="report-dots"></div>
@@ -929,15 +937,15 @@
       <div class="modal-content profile-photo-modal-card">
         <div class="profile-photo-modal-header">
           <div class="modal-title-wrap">
-            <span class="modal-icon" aria-hidden="true">👤</span>
+            <span class="modal-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
             <h2 id="profile-photo-modal-title" class="modal-title">프로필 설정</h2>
           </div>
           <button id="profile-photo-close-btn" class="profile-photo-close-btn" type="button" title="닫기" aria-label="닫기">✕</button>
         </div>
 
         <div id="profile-target-tabs" class="profile-tab-group" hidden>
-          <button type="button" id="profile-tab-self" class="profile-tab-btn active">🙋 내 프로필</button>
-          <button type="button" id="profile-tab-partner" class="profile-tab-btn">👥 상대 프로필</button>
+          <button type="button" id="profile-tab-self" class="profile-tab-btn active">내 프로필</button>
+          <button type="button" id="profile-tab-partner" class="profile-tab-btn">상대 프로필</button>
         </div>
 
         <div id="profile-photo-target-wrap" class="form-group profile-target-wrap" hidden>
@@ -974,14 +982,14 @@
         <div class="profile-photo-options">
           <input type="file" id="profile-photo-file-input" accept="image/*" hidden />
           <button type="button" id="profile-photo-upload-btn" class="profile-opt-btn primary">
-            📁 앨범에서 사진 선택
+            앨범에서 사진 선택
           </button>
           <button type="button" id="profile-photo-google-btn" class="profile-opt-btn secondary">
-            🌐 구글 계정 프로필 사진 적용
+            구글 계정 프로필 사진 적용
           </button>
 
           <div class="profile-emoji-section">
-            <span class="form-label">또는 감성 이모지로 선택</span>
+            <span class="form-label">또는 이모지 아바타 선택</span>
             <div id="profile-emoji-palette" class="profile-emoji-palette" role="group" aria-label="이모지 아바타 선택">
               <button type="button" class="profile-emoji-btn" data-emoji="🐱" title="고양이" aria-label="고양이">🐱</button>
               <button type="button" class="profile-emoji-btn" data-emoji="🐰" title="토끼" aria-label="토끼">🐰</button>
@@ -995,7 +1003,7 @@
           </div>
 
           <button type="button" id="profile-photo-delete-btn" class="profile-opt-btn delete">
-            🗑️ 사진 삭제 (기본 이니셜 복원)
+            사진 삭제 (기본 이니셜 복원)
           </button>
         </div>
 
@@ -1018,7 +1026,7 @@
       <div class="modal-content dq-history-modal-card">
         <div class="dq-history-modal-header">
           <div class="modal-title-wrap">
-            <span class="modal-icon" aria-hidden="true">📚</span>
+            <span class="modal-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20"/></svg></span>
             <h2 id="dq-history-modal-title" class="modal-title">우리가 함께한 문답 기록</h2>
           </div>
           <button id="dq-history-close-btn" class="dq-history-close-btn" type="button" title="닫기" aria-label="닫기">✕</button>
@@ -1026,7 +1034,7 @@
         <p class="modal-desc">둘이 함께 답변을 완성했던 소중한 질문들입니다.</p>
 
         <div id="dq-history-empty" class="dq-history-empty" hidden>
-          아직 완료된 지난 문답이 없습니다. 첫 번째 질문을 완성해보세요! 💌
+          아직 완료된 지난 문답이 없습니다. 첫 번째 질문을 완성해 보세요.
         </div>
         <ul id="dq-history-list" class="dq-history-list"></ul>
       </div>
@@ -1043,14 +1051,12 @@
     >
       <div class="modal-content nudge-rx-card">
         <div class="nudge-rx-top-anim" aria-hidden="true">
-          <span class="nudge-rx-finger-anim">👉</span>
-          <span class="nudge-rx-sparkle">💥</span>
-          <span class="nudge-rx-heart">💖</span>
+          <span class="nudge-rx-finger-anim"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4Z"/></svg></span>
         </div>
         <h2 id="nudge-rx-heading" class="nudge-rx-title">
-          <span id="nudge-rx-sender-name">상대방</span>님이 나를 콕! 찔렀어요!
+          <span id="nudge-rx-sender-name">상대방</span>님이 나를 콕 찔렀어요
         </h2>
-        <span id="nudge-rx-poke-index" class="nudge-rx-poke-index">오늘 1번째 콕! ⚡</span>
+        <span id="nudge-rx-poke-index" class="nudge-rx-poke-index">오늘 1번째 콕</span>
 
         <div class="nudge-rx-bubble">
           <p id="nudge-rx-message-text"></p>
@@ -1058,10 +1064,10 @@
 
         <div class="nudge-rx-actions">
           <button type="button" id="nudge-rx-action-btn" class="modal-btn submit nudge-rx-action-btn">
-            답변 작성하러 가기 💌
+            답변 작성하러 가기
           </button>
           <button type="button" id="nudge-rx-dismiss-btn" class="modal-btn cancel nudge-rx-dismiss-btn">
-            알겠어 ㅎㅎ 💕
+            확인
           </button>
         </div>
       </div>
@@ -1077,7 +1083,7 @@
       hidden
     >
       <div class="modal-content confirm-modal-card">
-        <div id="confirm-modal-icon" class="confirm-modal-icon" aria-hidden="true">💌</div>
+        <div id="confirm-modal-icon" class="confirm-modal-icon" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></div>
         <h2 id="confirm-modal-title" class="confirm-modal-title">한 번 더 확인해 주세요</h2>
         <p id="confirm-modal-message" class="confirm-modal-message"></p>
         <div class="modal-actions">
@@ -1100,8 +1106,8 @@
         <div class="lightbox-topbar">
           <span id="lightbox-counter" class="lightbox-counter" hidden>1 / 1</span>
           <div class="lightbox-tools">
-            <button type="button" id="lightbox-zoom" class="lightbox-tool-btn" title="확대/축소" aria-label="확대 또는 축소">🔍</button>
-            <a id="lightbox-download" class="lightbox-tool-btn" href="#" download="ryudiary-photo.webp" title="사진 저장" aria-label="사진 저장">⬇️</a>
+            <button type="button" id="lightbox-zoom" class="lightbox-tool-btn" title="확대/축소" aria-label="확대 또는 축소"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg></button>
+            <a id="lightbox-download" class="lightbox-tool-btn" href="#" download="ryudiary-photo.webp" title="사진 저장" aria-label="사진 저장"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></a>
             <button type="button" id="lightbox-close" class="lightbox-tool-btn close" title="닫기" aria-label="닫기">✕</button>
           </div>
         </div>
@@ -1114,6 +1120,6 @@
       </div>
     </div>
 
-    <script type="module" src="./app.js?v=20261126_3"></script>
+    <script type="module" src="./app.js?v=20261201_2"></script>
   </body>
 </html>

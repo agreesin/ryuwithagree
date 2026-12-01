@@ -288,7 +288,7 @@ function initPullToRefresh() {
         ptrIndicator.style.opacity = String(Math.min(pullDistance / 45, 1));
 
         if (pullDistance >= 58) {
-          if (ptrText) ptrText.textContent = "손을 놓으면 동기화 확인 ✨";
+          if (ptrText) ptrText.textContent = "손을 놓으면 동기화";
           if (ptrIcon) ptrIcon.classList.add("ready");
         } else {
           if (ptrText) ptrText.textContent = "당겨서 새로고침";

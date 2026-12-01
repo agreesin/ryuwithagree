@@ -4,6 +4,25 @@
 // 사진 라이트박스, 다크 모드 테마 제어, 날짜 포맷팅 및 XSS 이스케이프 담당
 // =========================================================
 
+// ---------------------------------------------------------
+// 공통 모노크롬 라인 SVG 아이콘 (1.6px stroke, OS 이모지 대체)
+// ---------------------------------------------------------
+export const UI_ICONS = {
+  sun: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`,
+  moon: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+  lock: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  clock: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`,
+  trash: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
+  mail: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`,
+  message: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>`,
+  zoomIn: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>`,
+  chevronUp: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>`,
+  chevronDown: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`,
+  brush: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>`,
+  camera: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`,
+  archive: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>`,
+};
+
 const errorBanner = document.getElementById("error-banner");
 
 /**
@@ -219,7 +238,14 @@ export function showConfirmDialog(options) {
     prev(false);
   }
 
-  if (iconEl) iconEl.textContent = config.icon || (config.danger ? "🗑️" : "💌");
+  if (iconEl) {
+    if (config.icon) {
+      iconEl.textContent = config.icon;
+    } else {
+      iconEl.innerHTML = config.danger ? UI_ICONS.trash : UI_ICONS.mail;
+    }
+    iconEl.classList.toggle("is-danger", Boolean(config.danger));
+  }
   if (titleEl) titleEl.textContent = config.title || "한 번 더 확인해 주세요";
   msgEl.textContent = config.message || "";
   okBtn.textContent = config.confirmText || (config.danger ? "삭제하기" : "확인");
@@ -388,7 +414,7 @@ function applyResolvedTheme(pref) {
 
   const themeMeta = document.querySelector('meta[name="theme-color"]');
   if (themeMeta) {
-    themeMeta.setAttribute("content", resolved === "dark" ? "#1c1519" : "#e66d7b");
+    themeMeta.setAttribute("content", resolved === "dark" ? "#151311" : "#FAF7F2");
   }
 
   const toggleBtn = document.getElementById("theme-toggle-btn");
@@ -400,7 +426,7 @@ function applyResolvedTheme(pref) {
     toggleBtn.setAttribute("aria-pressed", String(resolved === "dark"));
   }
   if (toggleIcon) {
-    toggleIcon.textContent = resolved === "dark" ? "☀️" : "🌙";
+    toggleIcon.innerHTML = resolved === "dark" ? UI_ICONS.sun : UI_ICONS.moon;
   }
 }
 

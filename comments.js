@@ -11,7 +11,7 @@ import {
   createAvatarElement,
   getUserDisplayName,
 } from "./state.js";
-import { showError, formatDateTime, showConfirmDialog } from "./ui.js";
+import { showError, formatDateTime, showConfirmDialog, UI_ICONS } from "./ui.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
 
 function escapeAttrValue(value) {
@@ -91,7 +91,7 @@ function createCommentItem(
     const replyToggleBtn = document.createElement("button");
     replyToggleBtn.type = "button";
     replyToggleBtn.className = "comment-action-btn reply";
-    replyToggleBtn.textContent = "💬 답글";
+    replyToggleBtn.innerHTML = `${UI_ICONS.message}<span>답글</span>`;
     replyToggleBtn.addEventListener("click", onReplyToggle);
     commentActions.appendChild(replyToggleBtn);
   }

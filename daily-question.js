@@ -37,6 +37,7 @@ import {
   openModal,
   closeModal,
   showConfirmDialog,
+  UI_ICONS,
 } from "./ui.js";
 
 // DOM 요소
@@ -239,11 +240,11 @@ export function renderCurrentQuestionView() {
           partnerLockedEl.hidden = false;
           partnerLockedEl.classList.add("partner-ready");
         }
-        if (lockIconEl) lockIconEl.textContent = "🔒";
+        if (lockIconEl) lockIconEl.innerHTML = UI_ICONS.lock;
         if (lockTitleEl) {
-          lockTitleEl.innerHTML = `<span class="dq-lock-ready-text">상대방이 답변을 남겼어요! 💌</span>`;
+          lockTitleEl.innerHTML = `<span class="dq-lock-ready-text">상대방이 답변을 남겼어요</span>`;
         }
-        if (lockDescEl) lockDescEl.textContent = "내 답변을 작성하면 상대방의 답변이 열려요!";
+        if (lockDescEl) lockDescEl.textContent = "내 답변을 작성하면 상대방의 답변이 열려요.";
       } else {
         if (partnerLockedEl) partnerLockedEl.hidden = true;
         if (partnerDisplayEl) {
@@ -257,7 +258,7 @@ export function renderCurrentQuestionView() {
         partnerLockedEl.hidden = false;
         partnerLockedEl.classList.remove("partner-ready");
       }
-      if (lockIconEl) lockIconEl.textContent = "⏳";
+      if (lockIconEl) lockIconEl.innerHTML = UI_ICONS.clock;
       if (lockTitleEl) lockTitleEl.textContent = "상대방이 아직 작성하지 않았어요";
       if (lockDescEl) {
         lockDescEl.textContent = !myAnswer
@@ -684,7 +685,7 @@ export function initDailyQuestion() {
         showError("답변을 저장하지 못했습니다: " + err.message);
       } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = "답변 남기기 💌";
+        submitBtn.textContent = "답변 남기기";
       }
     });
   }
@@ -720,7 +721,7 @@ export function initDailyQuestion() {
         showError("다음 질문으로 넘어가지 못했습니다: " + err.message);
       } finally {
         advanceBtn.disabled = false;
-        advanceBtn.textContent = "다음 질문 열기 💌";
+        advanceBtn.textContent = "다음 질문 열기";
       }
     });
   }

@@ -18,6 +18,7 @@ import {
   showConfirmDialog,
   openLightbox,
   normalizeMood,
+  UI_ICONS,
 } from "./ui.js";
 import { createCommentsSection } from "./comments.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
@@ -144,7 +145,7 @@ function createPhotoCarousel(images, title = "", drawingData = null) {
       zoomBtn.className = "entry-image-zoom-btn";
       zoomBtn.title = "크게 보기";
       zoomBtn.setAttribute("aria-label", "그림 크게 보기");
-      zoomBtn.textContent = "🔍";
+      zoomBtn.innerHTML = UI_ICONS.zoomIn;
       zoomBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         openLightbox(images, idx, title);
@@ -258,7 +259,7 @@ export function createEntryCard(entry, idPrefix = "entry-") {
 
   const authorTag = document.createElement("span");
   authorTag.className = `entry-author-tag ${isMyEntry ? "my-tag" : "other-tag"}`;
-  authorTag.textContent = isMyEntry ? "내 일기 📝" : "상대방 일기 💖";
+  authorTag.textContent = isMyEntry ? "내 기록" : "상대 기록";
   titleWrapper.appendChild(authorTag);
 
   const entryTitle = document.createElement("h2");
@@ -327,7 +328,7 @@ export function createEntryCard(entry, idPrefix = "entry-") {
 
   const entryAuthor = document.createElement("span");
   entryAuthor.className = "entry-author";
-  entryAuthor.textContent = `작성자: ${authorDisplayName}`;
+  entryAuthor.textContent = authorDisplayName;
   authorWrapper.appendChild(entryAuthor);
 
   const entryDate = document.createElement("span");
@@ -386,7 +387,7 @@ export function createEntryCard(entry, idPrefix = "entry-") {
       zoomBtn.className = "entry-image-zoom-btn";
       zoomBtn.title = "그림 크게 보기";
       zoomBtn.setAttribute("aria-label", "그림 크게 보기");
-      zoomBtn.textContent = "🔍";
+      zoomBtn.innerHTML = UI_ICONS.zoomIn;
       zoomBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         openLightbox(images, 0, entry.title);

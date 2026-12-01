@@ -233,7 +233,7 @@ function renderSelectedDateEntries(dateKey, entries, events = []) {
   if (!calSelectedDateTitle || !calSelectedEntriesList || !calSelectedEmpty) return;
 
   const [y, m, d] = dateKey.split("-").map(Number);
-  calSelectedDateTitle.textContent = `📅 ${y}년 ${m}월 ${d}일의 기록 (${entries.length}편)`;
+  calSelectedDateTitle.textContent = `${y}년 ${m}월 ${d}일의 기록 (${entries.length}편)`;
 
   if (calSelectedEventsWrap) {
     calSelectedEventsWrap.innerHTML = "";

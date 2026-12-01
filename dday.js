@@ -10,6 +10,7 @@ import {
   escapeHtml,
   showError,
   showConfirmDialog,
+  UI_ICONS,
 } from "./ui.js";
 
 const ddayChangeListeners = new Set();
@@ -338,9 +339,9 @@ function updateHeaderBadge() {
     mainItem.icon || (mainItem.type === "birthday" ? "🎂" : mainItem.type === "event" ? "🌟" : "💖");
 
   if (mainItem.type === "count_up") {
-    ddayBadgeText.textContent = `${icon} ${ddayText}`;
+    ddayBadgeText.textContent = ddayText;
   } else {
-    ddayBadgeText.textContent = `${icon} ${mainItem.title} ${ddayText}`;
+    ddayBadgeText.textContent = `${mainItem.title} ${ddayText}`;
   }
   ddayBadgeBtn.title = `${mainItem.title} (${mainItem.date}) ${ddayText} - 클릭하여 전체 목록 보기`;
 }
@@ -407,7 +408,7 @@ function createDdayCardElement(item, info, { isMain, isPastEvent }) {
       );
       if (ddaySubmitBtn) ddaySubmitBtn.textContent = "기념일 수정 완료";
       const formTitle = document.querySelector(".dday-form-title");
-      if (formTitle) formTitle.textContent = "✏️ 기념일 / 일정 수정";
+      if (formTitle) formTitle.textContent = "기념일 / 일정 수정";
       scrollToAddDdayForm();
     });
   }
@@ -516,13 +517,13 @@ function renderDdayList() {
     toggleBtn.setAttribute("aria-controls", "dday-past-list");
     toggleBtn.innerHTML = `
       <span class="dday-past-toggle-label">
-        <span aria-hidden="true">🗂️</span>
+        ${UI_ICONS.archive}
         <span>지난 일정</span>
         <span class="dday-past-count">${pastEntries.length}개</span>
       </span>
       <span class="dday-past-toggle-right">
         <span class="dday-past-toggle-state">${isPastEventsExpanded ? "접기" : "펼치기"}</span>
-        <span class="dday-past-chevron" aria-hidden="true">▾</span>
+        <span class="dday-past-chevron" aria-hidden="true">${UI_ICONS.chevronDown}</span>
       </span>
     `;
 
