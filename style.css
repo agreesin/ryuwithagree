@@ -8439,6 +8439,12 @@ body {
   transform: none;
 }
 
+.diary-nudge-btn .nudge-quota-badge,
+.dq-nudge-btn .nudge-quota-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: inherit;
+}
+
 /* 23-5. 컴팩트 글쓰기 바 & 에디터 */
 .composer-compact-bar {
   background: var(--card-bg);
@@ -9409,11 +9415,27 @@ body {
 }
 
 .toast-item {
-  background: rgba(31, 27, 24, 0.92);
-  color: #faf7f2;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.2);
+  background: var(--card-bg);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-left: 3.5px solid var(--primary-color);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(31, 27, 24, 0.12);
+}
+
+.toast-text {
+  color: var(--text-main);
+}
+
+.ptr-content {
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  box-shadow: 0 4px 16px rgba(31, 27, 24, 0.1);
+}
+
+.ptr-icon {
+  color: var(--primary-color);
 }
 
 .changelog-btn {
@@ -9496,7 +9518,26 @@ body {
 }
 
 [data-theme="dark"] .toast-item {
-  background: rgba(242, 237, 230, 0.94);
+  background: var(--card-bg);
+  color: var(--text-main);
+  border-color: var(--border-color);
+  border-left-color: var(--primary-color);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .toast-text {
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .ptr-content {
+  background: var(--card-bg);
+  border-color: var(--border-color);
+  color: var(--text-main);
+}
+
+[data-theme="dark"] .diary-nudge-btn .nudge-quota-badge,
+[data-theme="dark"] .dq-nudge-btn .nudge-quota-badge {
+  background: rgba(21, 19, 17, 0.16);
   color: #151311;
 }
 
