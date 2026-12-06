@@ -1,0 +1,16 @@
+# Cloudflare Workers Static Assets 제외 목록 (비앱·설정·문서 파일 공개 노출 차단)
+.git
+.git/**
+.firebase
+.firebase/**
+.cursorrules
+.gitignore
+.firebaserc
+.assetsignore
+firebase.json
+README.md
+firestore.rules
+cloudflare-worker-fcm.js
+cloudflare-worker-question-ai.js
+node_modules
+node_modules/**

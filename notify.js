@@ -10,6 +10,7 @@ import {
   saveUserFcmToken,
   getPartnerPushInfo,
   getMyFcmTokens,
+  getCurrentUserIdToken,
 } from "./store.js";
 import {
   getMilestonesForDate,
@@ -194,7 +195,7 @@ async function initFcm() {
 
     // 앱을 보고 있는 중에는 OS 알림을 중복 생성하지 않음 (테스트 푸시·비활성 탭만 예외)
     if (isTestPush || document.visibilityState !== "visible") {
-      showSystemNotification(title, message);
+      showSystemNotification(title, message, payload.data?.tag || "diary-update");
     }
   });
 
@@ -371,6 +372,7 @@ async function sendTestPush() {
       title: "🔔 류이어리 푸시 알림 테스트",
       message: "내 기기에 알림이 정상 도착했습니다! ✨",
       targetTokens: myTokens,
+      tag: "diary-test",
     });
 
     showToastNotification("내 기기로 테스트 푸시를 보냈습니다! 3~5초 뒤 확인해 보세요 🔔", "✅");
@@ -411,7 +413,7 @@ export function showToastNotification(message, icon = "💌") {
   }, 4000);
 }
 
-export function showSystemNotification(title, body) {
+export function showSystemNotification(title, body, tag = "diary-update") {
   if (!("Notification" in window) || Notification.permission !== "granted") {
     return;
   }
@@ -421,7 +423,7 @@ export function showSystemNotification(title, body) {
       body,
       icon: "icons/icon-192.png",
       badge: "icons/icon-192.png",
-      tag: "diary-update",
+      tag: tag || "diary-update",
     });
 
     notification.onclick = () => {
@@ -439,6 +441,7 @@ export async function sendPushToPartner({
   privateTitle = "💌 류이어리",
   privateMessage = "새로운 소식이 도착했습니다.",
   targetTokens = null,
+  tag = "diary-update",
 }) {
   if (!PUSH_PROXY_URL) return;
 
@@ -461,14 +464,21 @@ export async function sendPushToPartner({
   const finalTitle = allowPreview ? title : privateTitle || "💌 류이어리";
   const finalMessage = allowPreview ? message : privateMessage || "새로운 소식이 도착했습니다.";
 
+  const headers = { "Content-Type": "application/json" };
+  const idToken = await getCurrentUserIdToken();
+  if (idToken) {
+    headers.Authorization = `Bearer ${idToken}`;
+  }
+
   const res = await fetch(PUSH_PROXY_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify({
       tokens,
       title: finalTitle,
       message: finalMessage,
       url: getAppBaseUrl(),
+      tag: tag || "diary-update",
     }),
   });
 
@@ -532,6 +542,11 @@ function getNotificationItems(entries = cachedEntries) {
           if (rUid && rUid !== currentUser.uid) {
             const reactorName = escapeHtml(getUserDisplayName(rUid, "상대방"));
             const safeTitle = escapeHtml((entry.title || "일기").slice(0, 16));
+            const reactionTs =
+              Number(entry.reactionTimestamps?.[`${emoji}_${rUid}`]) ||
+              entry.updatedAt ||
+              entry.createdAt ||
+              0;
             items.push({
               id: `reaction-${entry.id}-${emoji}-${rUid}`,
               type: "entry",
@@ -539,7 +554,7 @@ function getNotificationItems(entries = cachedEntries) {
               targetId: `entry-${entry.id}`,
               author: reactorName,
               text: `${escapeHtml(emoji)} <b>${reactorName}</b>님이 '${safeTitle}' 일기에 공감했습니다.`,
-              createdAt: entry.updatedAt || entry.createdAt || 0,
+              createdAt: reactionTs,
               icon: emoji,
             });
           }
@@ -1016,7 +1031,7 @@ export function checkTodayMilestoneNotifications() {
       const body = `오늘은 [${ms.title}]입니다! 💕`;
 
       showToastNotification(body, ms.icon || "💖");
-      showSystemNotification(title, body);
+      showSystemNotification(title, body, "diary-dday");
       startTitleBlink(body);
     }
   });
@@ -1042,7 +1057,7 @@ export function checkTodayMilestoneNotifications() {
         // 무시
       }
       showToastNotification(eventTitle, item.icon || "💖");
-      showSystemNotification("🗓️ 일정 알림", eventTitle);
+      showSystemNotification("🗓️ 일정 알림", eventTitle, "diary-dday");
       startTitleBlink(eventTitle);
     }
   });

@@ -864,6 +864,7 @@ export function initDailyQuestion() {
           message: `${myName}님이 오늘의 질문에 답변을 남겼습니다!`,
           privateTitle: "💌 류이어리",
           privateMessage: "오늘의 질문에 새 답변이 도착했습니다.",
+          tag: "diary-question",
         }).catch(() => {});
       } catch (err) {
         console.error(err);
@@ -970,6 +971,7 @@ export function initDailyQuestion() {
           message: `${myName}: "${preview}"`,
           privateTitle: "💌 류이어리",
           privateMessage: "오늘의 질문에 새 메시지가 도착했습니다.",
+          tag: "diary-question",
         }).catch(() => {});
       } catch (err) {
         console.error(err);

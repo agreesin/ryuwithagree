@@ -8,7 +8,7 @@ import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.1
 import { db } from "./store.js";
 import { getCurrentUser, getCurrentProfiles, getPartnerInfo } from "./state.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
-import { showError, openModal, closeModal } from "./ui.js";
+import { showError, openModal, closeModal, formatDateString } from "./ui.js";
 import { switchViewTab } from "./calendar.js";
 import { resetToLatestQuestion } from "./daily-question.js";
 
@@ -309,17 +309,25 @@ function getRandomQuote(type) {
 export async function triggerQuickNudge(type = "free", triggerBtn = null) {
   if (isSendingNudge) return;
 
+  const user = getCurrentUser();
+  if (!user) {
+    showError("로그인이 필요합니다.");
+    return;
+  }
+
   const partner = getPartnerInfo();
   if (!partner.uid) {
     showError("상대방 프로필이 아직 등록되지 않았습니다.");
     return;
   }
 
-  let pokeResult = null;
-  try {
-    pokeResult = consumePoke();
-  } catch (err) {
-    showToastNotification(err.message, "⏳");
+  // 전송 전 쿨타임만 사전 검사하고, 실제 횟수 차감은 Firestore 전송 성공 후 수행 (실패 시 횟수 보존)
+  const preQuota = getQuotaState();
+  if (preQuota.isCoolingDown) {
+    showToastNotification(
+      `5번 다 찔렀다! ${preQuota.cooldownMinutes}분 뒤에 쿨타임 충전됨 ⏳⚡`,
+      "⏳"
+    );
     return;
   }
 
@@ -334,22 +342,12 @@ export async function triggerQuickNudge(type = "free", triggerBtn = null) {
   }
 
   const message = getRandomQuote(type);
+  const nextPokeIndex = Math.min(MAX_NUDGES, preQuota.usedCount + 1);
 
   try {
-    const user = getCurrentUser();
     const profiles = getCurrentProfiles() || {};
     const myName =
       user && profiles[user.uid] ? profiles[user.uid] : user?.displayName || "참여자";
-
-    const pushTitle = `👉 ${myName}님이 콕! 찔렀어요! (${pokeResult.usedCount}/${MAX_NUDGES})`;
-    sendPushToPartner({
-      title: pushTitle,
-      message,
-      privateTitle: "💌 류이어리",
-      privateMessage: "새로운 알림이 도착했습니다.",
-    }).catch((err) => {
-      console.warn("[nudge] 백그라운드 푸시 전송 경고:", err);
-    });
 
     const nudgeDocRef = doc(db, "daily_questions", "_latest_nudge");
     await setDoc(
@@ -361,11 +359,24 @@ export async function triggerQuickNudge(type = "free", triggerBtn = null) {
         receiverUid: partner.uid,
         type,
         message,
-        pokeIndex: pokeResult.usedCount,
+        pokeIndex: nextPokeIndex,
         timestamp: Date.now(),
       },
       { merge: true }
     );
+
+    const pokeResult = consumePoke();
+
+    const pushTitle = `👉 ${myName}님이 콕! 찔렀어요! (${pokeResult.usedCount}/${MAX_NUDGES})`;
+    sendPushToPartner({
+      title: pushTitle,
+      message,
+      privateTitle: "💌 류이어리",
+      privateMessage: "새로운 알림이 도착했습니다.",
+      tag: "diary-nudge",
+    }).catch((err) => {
+      console.warn("[nudge] 백그라운드 푸시 전송 경고:", err);
+    });
 
     const countInfo = pokeResult.isCoolingDown
       ? `(5번 다 찔렀다! ${pokeResult.cooldownMinutes}분 뒤 충전 ⏳)`
@@ -436,6 +447,8 @@ export function stopNudgeSubscription() {
     unsubscribeNudges();
     unsubscribeNudges = null;
   }
+  cachedEntries = [];
+  if (diaryNudgeBanner) diaryNudgeBanner.hidden = true;
 }
 
 function showReceivedNudgeModal(data) {
@@ -540,8 +553,14 @@ export function initNudge() {
   }
 
   if (timerInterval) clearInterval(timerInterval);
+  let lastCheckedDateStr = formatDateString();
   timerInterval = setInterval(() => {
     updateAllNudgeBadges();
+    const todayStr = formatDateString();
+    if (todayStr !== lastCheckedDateStr) {
+      lastCheckedDateStr = todayStr;
+      updateDiaryNudgeStatus();
+    }
   }, 10000);
 
   updateAllNudgeBadges();

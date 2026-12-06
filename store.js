@@ -654,7 +654,19 @@ export async function toggleReaction(entryId, emoji) {
     const nextUids = isAdded
       ? [...currentUids, user.uid]
       : currentUids.filter((uid) => uid !== user.uid);
-    await commitWrite(updateDoc(entryRef, { reactions: { ...reactions, [emoji]: nextUids } }));
+    const nextReactionTs = { ...(data.reactionTimestamps || {}) };
+    const tsKey = `${emoji}_${user.uid}`;
+    if (isAdded) {
+      nextReactionTs[tsKey] = Date.now();
+    } else {
+      delete nextReactionTs[tsKey];
+    }
+    await commitWrite(
+      updateDoc(entryRef, {
+        reactions: { ...reactions, [emoji]: nextUids },
+        reactionTimestamps: nextReactionTs,
+      })
+    );
     return { isAdded, emoji, author: data.author, uid: data.uid };
   }
 
@@ -676,7 +688,17 @@ export async function toggleReaction(entryId, emoji) {
     }
 
     const newReactions = { ...reactions, [emoji]: nextUids };
-    tx.update(entryRef, { reactions: newReactions });
+    const nextReactionTs = { ...(data.reactionTimestamps || {}) };
+    const tsKey = `${emoji}_${user.uid}`;
+    if (isAdded) {
+      nextReactionTs[tsKey] = Date.now();
+    } else {
+      delete nextReactionTs[tsKey];
+    }
+    tx.update(entryRef, {
+      reactions: newReactions,
+      reactionTimestamps: nextReactionTs,
+    });
     return { isAdded, emoji, author: data.author, uid: data.uid };
   });
 }

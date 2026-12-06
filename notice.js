@@ -278,6 +278,7 @@ export function initNotices() {
           sendPushToPartner({
             title: "📢 류이어리 새 공지",
             message: "새 공지사항이 등록되었습니다.",
+            tag: "diary-notice",
           }).catch(() => {});
         }
 

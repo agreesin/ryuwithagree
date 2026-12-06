@@ -23,7 +23,9 @@ import {
 } from "./state.js";
 import { showError, hideError, openModal, closeModal, closeAllModals } from "./ui.js";
 import { updateProfileButtonsVisibility, updateHeaderAvatar } from "./profile.js";
-import { render } from "./render.js";
+import { render, resetRenderState } from "./render.js";
+import { resetCalendarState } from "./calendar.js";
+import { restoreDraftForCurrentUser, resetEditorOnLogout } from "./entries.js";
 import {
   updateNoticeAuth,
   startNoticeSubscription,
@@ -45,7 +47,7 @@ import {
   syncDiaryEntriesForQuestion,
 } from "./daily-question.js";
 import { startNudgeSubscription, stopNudgeSubscription } from "./nudge.js";
-import { checkMonthlyReportNotification } from "./report.js";
+import { resetReportState } from "./report.js";
 
 // 화면 요소
 const loginButton = document.getElementById("login-button");
@@ -129,6 +131,7 @@ async function grantAccess(user) {
   updateHeaderAvatar();
 
   setProtectedChromeVisible(true);
+  restoreDraftForCurrentUser();
   syncActivityPresence(0);
 
   try {
@@ -217,9 +220,8 @@ async function grantAccess(user) {
     console.warn("[auth] 문답 알림 구독 경고:", e);
   }
 
-  // 로그인 완료 후 월간 레포트 알림 및 당일 기념일 알림 확인
+  // 로그인 완료 후 당일 기념일 알림 확인 (월간 레포트 알림은 일기 로드 완료 시 report.js에서 실행)
   try {
-    checkMonthlyReportNotification();
     checkTodayMilestoneNotifications();
   } catch (e) {
     console.warn("[auth] 주기 알림 검사 경고:", e);
@@ -298,6 +300,10 @@ export function initAuth() {
         stopNudgeSubscription();
         stopNoticeSubscription();
         resetNotifyState();
+        resetRenderState();
+        resetCalendarState();
+        resetReportState();
+        resetEditorOnLogout();
 
         if (stopWatchingEntries) {
           stopWatchingEntries();

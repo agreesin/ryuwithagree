@@ -51,6 +51,20 @@ export function updateCalendarEntries(entries) {
   }
 }
 
+/**
+ * 로그아웃 시 캘린더 캐시 및 펼침 상태를 초기화합니다.
+ */
+export function resetCalendarState() {
+  cachedEntries = [];
+  expandedEntryIds.clear();
+  selectedDateStr = null;
+  if (calSelectedEntriesList) calSelectedEntriesList.innerHTML = "";
+  if (calSelectedEventsWrap) {
+    calSelectedEventsWrap.innerHTML = "";
+    calSelectedEventsWrap.hidden = true;
+  }
+}
+
 function getEventsForDate(dateStr) {
   const [y, m, d] = dateStr.split("-").map(Number);
   const allItems = getDdayItems();

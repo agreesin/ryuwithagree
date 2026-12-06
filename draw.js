@@ -120,6 +120,7 @@ function handlePointerDown(e) {
 
   strokes.push(currentStroke);
   redoStack = [];
+  clearedSnapshots = [];
 
   drawPoint(pos.x, pos.y, currentStroke);
   notifyHistoryChange();

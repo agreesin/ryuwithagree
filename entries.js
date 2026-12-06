@@ -29,7 +29,7 @@ import { sendPushToPartner, showToastNotification } from "./notify.js";
 
 const STORAGE_KEY_DRAFT = "diary_editor_draft_v1";
 const MAX_MEDIA_ITEMS = 5;
-const MAX_DOC_BYTES_BUDGET = 860000; // Firestore 1MiB 한도 대비 안전 예산
+const MAX_DOC_BYTES_BUDGET = 920000; // Firestore 1MiB(1,048,576B) 한도 대비 실제 UTF-8 안전 예산
 
 // 컴팩트 작성 트리거 / 접이식 에디터 / FAB 요소
 const composerCompactBar = document.getElementById("composer-compact-bar");
@@ -92,14 +92,19 @@ function isTouchDevice() {
   );
 }
 
+function isAppAreaUnlocked() {
+  const appArea = document.getElementById("app-area");
+  return Boolean(getCurrentUser() && appArea && !appArea.hidden);
+}
+
 /**
- * 에디터 펼침/접힘 상태 제어
+ * 에디터 펼침/접힘 상태 제어 (로그인·잠금해제 전 FAB 노출 차단)
  */
 function setEditorExpanded(expanded, { focusBody = false } = {}) {
   isEditorExpanded = Boolean(expanded);
   if (editorSection) editorSection.hidden = !isEditorExpanded;
   if (composerCompactBar) composerCompactBar.hidden = isEditorExpanded;
-  if (fabWriteBtn) fabWriteBtn.hidden = isEditorExpanded;
+  if (fabWriteBtn) fabWriteBtn.hidden = isEditorExpanded || !isAppAreaUnlocked();
 
   if (isEditorExpanded && focusBody && bodyInput) {
     setTimeout(() => bodyInput.focus(), 60);
@@ -138,18 +143,25 @@ function syncMoodUI() {
 // 자동 임시저장 (Draft Auto-Save)
 // =========================================================
 
+function getDraftStorageKey() {
+  const uid = getCurrentUser()?.uid;
+  return uid ? `${STORAGE_KEY_DRAFT}_${uid}` : null;
+}
+
 function scheduleDraftSave() {
   if (editingEntryId) return; // 기존 일기 수정 중에는 신규 임시저장 덮어쓰기 방지
+  const key = getDraftStorageKey();
+  if (!key) return;
   if (draftTimer) clearTimeout(draftTimer);
   draftTimer = setTimeout(() => {
     const title = titleInput ? titleInput.value : "";
     const body = bodyInput ? bodyInput.value : "";
     try {
       if (!title.trim() && !body.trim() && !selectedMood) {
-        localStorage.removeItem(STORAGE_KEY_DRAFT);
+        localStorage.removeItem(key);
       } else {
         localStorage.setItem(
-          STORAGE_KEY_DRAFT,
+          key,
           JSON.stringify({
             title,
             body,
@@ -169,7 +181,9 @@ function clearSavedDraft() {
     clearTimeout(draftTimer);
     draftTimer = null;
   }
+  const key = getDraftStorageKey();
   try {
+    if (key) localStorage.removeItem(key);
     localStorage.removeItem(STORAGE_KEY_DRAFT);
   } catch {
     // 무시
@@ -177,9 +191,22 @@ function clearSavedDraft() {
   if (draftRestoreBanner) draftRestoreBanner.hidden = true;
 }
 
-function restoreSavedDraft() {
+/**
+ * 로그인·2차 암호 해제 완료 후 해당 UID의 임시저장 초안을 복구합니다.
+ */
+export function restoreDraftForCurrentUser() {
+  const key = getDraftStorageKey();
+  if (!key) return;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_DRAFT);
+    let raw = localStorage.getItem(key);
+    if (!raw) {
+      const legacy = localStorage.getItem(STORAGE_KEY_DRAFT);
+      if (legacy) {
+        raw = legacy;
+        localStorage.setItem(key, legacy);
+        localStorage.removeItem(STORAGE_KEY_DRAFT);
+      }
+    }
     if (!raw) return;
     const draft = JSON.parse(raw);
     if (!draft || (!draft.title?.trim() && !draft.body?.trim() && !draft.mood)) return;
@@ -195,6 +222,18 @@ function restoreSavedDraft() {
   } catch {
     // 손상된 임시저장 데이터 무시
   }
+}
+
+/**
+ * 로그아웃 시 화면의 에디터 입력 상태만 초기화합니다(사용자별 임시저장 데이터는 보존).
+ */
+export function resetEditorOnLogout() {
+  if (draftTimer) {
+    clearTimeout(draftTimer);
+    draftTimer = null;
+  }
+  if (draftRestoreBanner) draftRestoreBanner.hidden = true;
+  resetEditorForm({ collapse: true });
 }
 
 // =========================================================
@@ -458,9 +497,21 @@ async function onSave() {
       }
     }
 
-    // Firestore 1MB 문서 상한 방어: 총 용량 초과 시 첨부 사진 자동 재압축
-    const estimateBytes = () =>
-      JSON.stringify({ title, body, images: finalImages, drawingData }).length;
+    // Firestore 1MiB 문서 상한 방어: image 중복 필드 + 실제 UTF-8 바이트 + 기존 댓글 여유분 반영
+    const utf8Encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+    const estimateBytes = () => {
+      const serialized = JSON.stringify({
+        title,
+        body,
+        mood: selectedMood || null,
+        image: finalImages.length > 0 ? finalImages[0] : null,
+        images: finalImages,
+        drawingData,
+      });
+      const rawBytes = utf8Encoder ? utf8Encoder.encode(serialized).length : serialized.length * 2;
+      const existingOverhead = editingEntryId ? 45000 : 8000;
+      return rawBytes + existingOverhead;
+    };
 
     if (estimateBytes() > MAX_DOC_BYTES_BUDGET && finalImages.length > 0) {
       const startIdx = isDrawn ? 1 : 0;
@@ -471,6 +522,9 @@ async function onSave() {
         for (let i = startIdx; i < finalImages.length; i++) {
           finalImages[i] = await recompressDataUrl(finalImages[i], 480, 0.42);
         }
+      }
+      if (estimateBytes() > MAX_DOC_BYTES_BUDGET && isDrawn && finalImages[0]) {
+        finalImages[0] = await recompressDataUrl(finalImages[0], 640, 0.45);
       }
       if (estimateBytes() > MAX_DOC_BYTES_BUDGET) {
         throw new Error("사진·그림 총 용량이 너무 큽니다. 사진 장수를 1~2장 줄여주세요.");
@@ -511,6 +565,7 @@ async function onSave() {
             : `${myName}님이 새 일기를 남겼습니다.`,
           privateTitle: "💌 류이어리",
           privateMessage: "새 일기가 등록되었습니다.",
+          tag: "diary-entry",
         }).catch(() => {});
       }
     }
@@ -707,13 +762,18 @@ export function initEditor() {
     });
   }
 
-  // 5. 그림판 초기화 및 토글 (P0 ReferenceError 수정 + 사진과 공존 지원)
+  // 5. 그림판 초기화 및 토글 (hasDrawing 상태 전환 시에만 사진 미리보기 슬롯 갱신)
   if (drawingCanvas) {
+    let prevHasDrawing = false;
     initCanvas(drawingCanvas);
-    setOnHistoryChange(({ canUndo, canRedo }) => {
+    setOnHistoryChange(({ canUndo, canRedo, hasDrawing: drawingNow }) => {
       if (toolUndoBtn) toolUndoBtn.disabled = !canUndo;
       if (toolRedoBtn) toolRedoBtn.disabled = !canRedo;
-      renderPhotoPreviews();
+      const nextHasDrawing = Boolean(drawingNow);
+      if (nextHasDrawing !== prevHasDrawing) {
+        prevHasDrawing = nextHasDrawing;
+        renderPhotoPreviews();
+      }
     });
   }
 
@@ -807,8 +867,7 @@ export function initEditor() {
     saveButton.addEventListener("click", onSave);
   }
 
-  // 초기 상태: 접힌 컴팩트 바 (임시저장 초안이 있으면 자동 복원 및 펼침)
+  // 초기 상태: 접힌 컴팩트 바 (임시저장 초안 복구는 로그인·잠금해제 후 auth.js에서 실행)
   setEditorExpanded(false);
   syncDrawingToolbarUI();
-  restoreSavedDraft();
 }

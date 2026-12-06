@@ -11,10 +11,22 @@ import { showToastNotification, showSystemNotification, startTitleBlink } from "
 import { openModal, closeModal, escapeHtml, sanitizeImageUrl, normalizeMood, openLightbox } from "./ui.js";
 
 let cachedEntries = [];
+let hasLoadedReportEntries = false;
+let hasCheckedMonthlyNotif = false;
 let currentReportYear = new Date().getFullYear();
 let currentReportMonth = new Date().getMonth(); // 0-based
 let currentSlideIndex = 0;
 const TOTAL_SLIDES = 7;
+
+function getReportViewedKey(year, month) {
+  const uid = getCurrentUser()?.uid;
+  return uid ? `report_viewed_${uid}_${year}_${month}` : `report_viewed_${year}_${month}`;
+}
+
+function getReportNotifKey(year, month) {
+  const uid = getCurrentUser()?.uid;
+  return uid ? `monthly_report_notif_${uid}_${year}_${month}` : `monthly_report_notif_${year}_${month}`;
+}
 
 let reportModal = null;
 let reportBtn = null;
@@ -45,7 +57,18 @@ function getParticipantNames(authorCounts) {
 
 export function updateReportEntries(entries) {
   cachedEntries = Array.isArray(entries) ? entries : [];
+  hasLoadedReportEntries = true;
   checkReportBadge();
+  if (!hasCheckedMonthlyNotif) {
+    checkMonthlyReportNotification();
+  }
+}
+
+export function resetReportState() {
+  cachedEntries = [];
+  hasLoadedReportEntries = false;
+  hasCheckedMonthlyNotif = false;
+  if (reportBadge) reportBadge.hidden = true;
 }
 
 export function generateReportData(year, month) {
@@ -596,7 +619,7 @@ export function openReportModal(year = currentReportYear, month = currentReportM
   }
 
   try {
-    localStorage.setItem(`report_viewed_${year}_${month}`, "true");
+    localStorage.setItem(getReportViewedKey(year, month), "true");
   } catch {
     // 무시
   }
@@ -618,10 +641,11 @@ function hasEntriesInMonth(year, month) {
 function checkReportBadge() {
   if (!reportBadge) return;
   const { year: prevY, month: prevM } = getPreviousYearMonth();
-  const key = `report_viewed_${prevY}_${prevM}`;
+  const key = getReportViewedKey(prevY, prevM);
+  const legacyKey = `report_viewed_${prevY}_${prevM}`;
   let viewed = false;
   try {
-    viewed = Boolean(localStorage.getItem(key));
+    viewed = Boolean(localStorage.getItem(key) || localStorage.getItem(legacyKey));
   } catch {
     viewed = false;
   }
@@ -631,14 +655,23 @@ function checkReportBadge() {
 
 export function checkMonthlyReportNotification() {
   const user = getCurrentUser();
-  if (!user) return;
+  if (!user || !hasLoadedReportEntries) return;
+
+  hasCheckedMonthlyNotif = true;
 
   const { year: prevY, month: prevM } = getPreviousYearMonth();
-  const notifKey = `monthly_report_notif_${prevY}_${prevM}`;
+  // 지난달 일기가 1편 이상 존재할 때만 레포트 도착 알림 발송
+  if (!hasEntriesInMonth(prevY, prevM)) {
+    checkReportBadge();
+    return;
+  }
+
+  const notifKey = getReportNotifKey(prevY, prevM);
+  const legacyNotifKey = `monthly_report_notif_${prevY}_${prevM}`;
 
   let alreadySent = false;
   try {
-    alreadySent = Boolean(localStorage.getItem(notifKey));
+    alreadySent = Boolean(localStorage.getItem(notifKey) || localStorage.getItem(legacyNotifKey));
   } catch {
     alreadySent = true;
   }
@@ -654,7 +687,7 @@ export function checkMonthlyReportNotification() {
     const body = `지난달 추억과 감정 분석이 담긴 월간 레포트가 발행되었어요 💕`;
 
     showToastNotification(body, "📊");
-    showSystemNotification(title, body);
+    showSystemNotification(title, body, "diary-report");
     startTitleBlink(body);
 
     checkReportBadge();

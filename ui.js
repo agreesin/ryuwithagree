@@ -24,22 +24,41 @@ export const UI_ICONS = {
 };
 
 const errorBanner = document.getElementById("error-banner");
+const errorBannerText = document.getElementById("error-banner-text");
+const errorBannerCloseBtn = document.getElementById("error-banner-close");
+let errorAutoHideTimer = null;
+
+if (errorBannerCloseBtn) {
+  errorBannerCloseBtn.addEventListener("click", () => hideError());
+}
 
 /**
- * 상단 에러 배너에 메시지를 표시합니다.
+ * 상단 에러 배너에 메시지를 표시합니다. (닫기 버튼 및 9초 자동 해제 지원)
  * @param {string} message
  */
 export function showError(message) {
-  if (errorBanner) {
+  if (!errorBanner) return;
+  if (errorBannerText) {
+    errorBannerText.textContent = message;
+  } else {
     errorBanner.textContent = message;
-    errorBanner.hidden = false;
   }
+  errorBanner.hidden = false;
+
+  if (errorAutoHideTimer) clearTimeout(errorAutoHideTimer);
+  errorAutoHideTimer = setTimeout(() => {
+    hideError();
+  }, 9000);
 }
 
 /**
  * 상단 에러 배너를 숨깁니다.
  */
 export function hideError() {
+  if (errorAutoHideTimer) {
+    clearTimeout(errorAutoHideTimer);
+    errorAutoHideTimer = null;
+  }
   if (errorBanner) {
     errorBanner.hidden = true;
   }

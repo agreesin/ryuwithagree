@@ -39,15 +39,16 @@
     </script>
 
     <!-- Pretendard Variable & MaruBuri 웹 폰트 -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preconnect" href="https://hangeul.pstatic.net" crossorigin />
     <link
       rel="stylesheet"
-      as="style"
       crossorigin
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
     <link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/maru-buri.css" />
 
-    <link rel="stylesheet" href="style.css?v=20261201_4" />
+    <link rel="stylesheet" href="style.css?v=20261206_1" />
   </head>
 
   <body>
@@ -140,8 +141,11 @@
     </header>
 
     <main class="main">
-      <!-- 에러 배너 -->
-      <p id="error-banner" class="error-banner" role="alert" hidden></p>
+      <!-- 에러 배너 (닫기 버튼 및 자동 해제 지원) -->
+      <div id="error-banner" class="error-banner" role="alert" hidden>
+        <span id="error-banner-text" class="error-banner-text"></span>
+        <button id="error-banner-close" class="error-banner-close" type="button" title="닫기" aria-label="오류 안내 닫기">✕</button>
+      </div>
 
       <!-- 로그인 전 화면 (독립출판 저널 표지 스타일) -->
       <section id="login-area" class="login-area">
@@ -1118,6 +1122,6 @@
       </div>
     </div>
 
-    <script type="module" src="./app.js?v=20261201_2"></script>
+    <script type="module" src="./app.js?v=20261206_1"></script>
   </body>
 </html>

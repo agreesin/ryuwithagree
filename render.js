@@ -6,7 +6,12 @@
 
 import { hideError, normalizeMood } from "./ui.js";
 import { createEntryCard } from "./entry-card.js";
-import { isMyContent, getCurrentProfiles, getCurrentProfilePhotos } from "./state.js";
+import {
+  getCurrentUser,
+  isMyContent,
+  getCurrentProfiles,
+  getCurrentProfilePhotos,
+} from "./state.js";
 import { updateCalendarEntries } from "./calendar.js";
 import { updateReportEntries } from "./report.js";
 import { updateDiaryNudgeStatus } from "./nudge.js";
@@ -53,6 +58,7 @@ function buildEntrySignature(entry) {
   }));
 
   return JSON.stringify({
+    me: getCurrentUser()?.uid || "",
     t: entry.title || "",
     b: entry.body || "",
     m: entry.mood || "",
@@ -243,6 +249,34 @@ export function resetFilters() {
 
   syncFilterToggleBadge();
   render();
+}
+
+/**
+ * 로그아웃 시 피드 캐시·필터·DOM 상태를 완전히 초기화합니다. (계정 전환 잔류 방지)
+ */
+export function resetRenderState() {
+  renderedCardCache.clear();
+  cachedRawEntries = [];
+  currentKeyword = "";
+  currentMood = "all";
+  currentAuthor = "all";
+  visibleCount = PAGE_SIZE;
+
+  if (timelineList) timelineList.innerHTML = "";
+  if (timelineTotalCount) timelineTotalCount.textContent = "0";
+  if (searchInput) searchInput.value = "";
+  if (searchClearBtn) searchClearBtn.hidden = true;
+  if (searchResultCount) searchResultCount.hidden = true;
+  if (emptySearchWrap) emptySearchWrap.hidden = true;
+  if (loadMoreContainer) loadMoreContainer.hidden = true;
+
+  filterMoodBtns.forEach((b) => {
+    b.classList.toggle("active", b.dataset.mood === "all");
+  });
+  filterAuthorBtns.forEach((b) => {
+    b.classList.toggle("active", b.dataset.author === "all");
+  });
+  syncFilterToggleBadge();
 }
 
 /**

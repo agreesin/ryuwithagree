@@ -2,10 +2,10 @@
 // firebase-messaging-sw.js - FCM 백그라운드 푸시 + PWA 오프라인 앱 셸 서비스 워커
 // =========================================================
 
-importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging-compat.js");
 
-const APP_CACHE_NAME = "ryudiary-shell-v4-8";
+const APP_CACHE_NAME = "ryudiary-shell-v4-9";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -125,8 +125,9 @@ messaging.onBackgroundMessage((payload) => {
     badge: "icons/icon-192.png",
     data: {
       url: payload.data?.url || getDefaultAppUrl(),
+      tag: payload.data?.tag || "diary-update",
     },
-    tag: "diary-update",
+    tag: payload.data?.tag || "diary-update",
     renotify: true,
   };
 

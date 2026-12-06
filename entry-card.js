@@ -91,6 +91,7 @@ function createReactionBar(entry) {
             message: `${myName}님이 일기에 ${emoji} 공감을 남겼습니다.`,
             privateTitle: "💌 류이어리",
             privateMessage: "새 반응이 도착했습니다.",
+            tag: "diary-reaction",
           }).catch(() => {});
         }
       } catch (err) {

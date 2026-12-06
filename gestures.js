@@ -10,6 +10,8 @@
 import { switchViewTab, getCurrentViewTab, renderCalendar } from "./calendar.js";
 import { showToastNotification } from "./notify.js";
 import { refreshQuestionView } from "./daily-question.js";
+import { render } from "./render.js";
+import { updateDiaryNudgeStatus } from "./nudge.js";
 
 const TAB_KEYS = ["feed", "cal", "question"];
 const EDGE_GUARD_PX = 20;
@@ -320,18 +322,31 @@ function initPullToRefresh() {
         }
         if (navigator.vibrate) navigator.vibrate(20);
 
-        setTimeout(() => {
+        setTimeout(async () => {
           try {
             const currentTab = getCurrentViewTab();
-            if (currentTab === "cal") renderCalendar();
-            else if (currentTab === "question") refreshQuestionView();
+            if (currentTab === "feed") {
+              render();
+              updateDiaryNudgeStatus();
+            } else if (currentTab === "cal") {
+              renderCalendar();
+            } else if (currentTab === "question") {
+              refreshQuestionView();
+            }
+
+            if (navigator.onLine && "serviceWorker" in navigator) {
+              const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
+              if (reg && typeof reg.update === "function") {
+                await reg.update().catch(() => {});
+              }
+            }
           } catch (err) {
             console.warn("[PTR] 새로고침 중 경고:", err);
           }
 
           showToastNotification(
             navigator.onLine
-              ? "실시간 최신 상태와 동기화되어 있습니다! ✨"
+              ? "최신 상태로 동기화했습니다! ✨"
               : "오프라인 상태입니다. 연결 시 자동 동기화됩니다.",
             navigator.onLine ? "🔄" : "☁️"
           );
@@ -348,7 +363,7 @@ function initPullToRefresh() {
               isRefreshing = false;
             }, 300);
           }, 350);
-        }, 450);
+        }, 400);
       } else {
         ptrIndicator.style.transition = "transform 0.2s ease, opacity 0.2s ease";
         ptrIndicator.style.transform = "translateY(0px)";
@@ -358,6 +373,24 @@ function initPullToRefresh() {
           if (ptrIcon) ptrIcon.classList.remove("ready");
         }, 200);
       }
+    },
+    { passive: true }
+  );
+
+  // iOS 시스템 제스처 등으로 터치가 중단될 때 인디케이터가 내려온 채 멈추지 않도록 복구
+  window.addEventListener(
+    "touchcancel",
+    () => {
+      if (!isPulling || isRefreshing) return;
+      isPulling = false;
+      ptrIndicator.style.transition = "transform 0.2s ease, opacity 0.2s ease";
+      ptrIndicator.style.transform = "translateY(0px)";
+      ptrIndicator.style.opacity = "0";
+      setTimeout(() => {
+        ptrIndicator.style.transition = "";
+        if (ptrIcon) ptrIcon.classList.remove("ready");
+        if (ptrText) ptrText.textContent = "당겨서 새로고침";
+      }, 200);
     },
     { passive: true }
   );

@@ -327,6 +327,7 @@ export function createCommentsSection(entry, idPrefix = "") {
               message: `${myName}: ${buildCommentPreview(text)}`,
               privateTitle: "💌 류이어리",
               privateMessage: "새 답글이 도착했습니다.",
+              tag: "diary-comment",
             }).catch(() => {});
           }
         } catch (error) {
@@ -415,6 +416,7 @@ export function createCommentsSection(entry, idPrefix = "") {
           message: `${myName}: ${buildCommentPreview(text)}`,
           privateTitle: "💌 류이어리",
           privateMessage: "새 댓글이 도착했습니다.",
+          tag: "diary-comment",
         }).catch(() => {});
       }
     } catch (error) {
