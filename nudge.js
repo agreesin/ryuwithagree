@@ -4,8 +4,7 @@
 // - 연타 방지 락, 일관된 쿨타임 계산, 15분 미수신 창 및 공통 모달 제어 적용
 // =========================================================
 
-import { doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-firestore.js";
-import { db } from "./store.js";
+import { sendNudgeDoc, subscribeLatestNudge } from "./store.js";
 import { getCurrentUser, getCurrentProfiles, getPartnerInfo } from "./state.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
 import { showError, openModal, closeModal, formatDateString } from "./ui.js";
@@ -349,21 +348,16 @@ export async function triggerQuickNudge(type = "free", triggerBtn = null) {
     const myName =
       user && profiles[user.uid] ? profiles[user.uid] : user?.displayName || "참여자";
 
-    const nudgeDocRef = doc(db, "daily_questions", "_latest_nudge");
-    await setDoc(
-      nudgeDocRef,
-      {
-        id: Date.now().toString(),
-        senderUid: user.uid,
-        senderName: myName,
-        receiverUid: partner.uid,
-        type,
-        message,
-        pokeIndex: nextPokeIndex,
-        timestamp: Date.now(),
-      },
-      { merge: true }
-    );
+    await sendNudgeDoc({
+      id: Date.now().toString(),
+      senderUid: user.uid,
+      senderName: myName,
+      receiverUid: partner.uid,
+      type,
+      message,
+      pokeIndex: nextPokeIndex,
+      timestamp: Date.now(),
+    });
 
     const pokeResult = consumePoke();
 
@@ -396,14 +390,11 @@ export async function triggerQuickNudge(type = "free", triggerBtn = null) {
 export function startNudgeSubscription() {
   if (unsubscribeNudges) return;
 
-  const nudgeDocRef = doc(db, "daily_questions", "_latest_nudge");
-  unsubscribeNudges = onSnapshot(
-    nudgeDocRef,
-    (snap) => {
-      if (!snap.exists()) return;
-      const data = snap.data();
+  unsubscribeNudges = subscribeLatestNudge(
+    (data) => {
+      if (!data) return;
       const currentUser = getCurrentUser();
-      if (!currentUser || !data) return;
+      if (!currentUser) return;
 
       if (data.receiverUid !== currentUser.uid) return;
 

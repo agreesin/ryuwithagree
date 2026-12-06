@@ -5,7 +5,7 @@
 importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging-compat.js");
 
-const APP_CACHE_NAME = "ryudiary-shell-v4-9";
+const APP_CACHE_NAME = "ryudiary-shell-v4-10";
 const SHELL_ASSETS = [
   "./",
   "./index.html",

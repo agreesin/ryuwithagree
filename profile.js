@@ -3,7 +3,11 @@
 // 상단 원-터치 프로필 버튼 및 통합 설정 모달을 담당합니다.
 // =========================================================
 
-import { setUserDisplayName, setUserProfilePhoto } from "./store.js";
+import {
+  setUserDisplayName,
+  setUserProfilePhoto,
+  updateCurrentAuthProfile,
+} from "./store.js";
 import {
   getCurrentUser,
   getCurrentProfiles,
@@ -15,7 +19,6 @@ import {
 import { showError, openModal, closeModal, escapeHtml, sanitizeImageUrl } from "./ui.js";
 import { render } from "./render.js";
 import { showToastNotification } from "./notify.js";
-import { updateProfile } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 
 // DOM 화면 요소
 const whoAmI = document.getElementById("who-am-i");
@@ -383,7 +386,7 @@ export function initProfileHandlers() {
           await setUserDisplayName(currentModalTargetUid, newName);
           if (isSelf && currentUser) {
             try {
-              await updateProfile(currentUser, { displayName: newName });
+              await updateCurrentAuthProfile(newName);
             } catch {
               // Auth 프로필 동기화 실패 시 Firestore 값 유지
             }

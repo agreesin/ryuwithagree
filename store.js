@@ -12,6 +12,7 @@ import {
   getRedirectResult,
   signOut,
   onAuthStateChanged,
+  updateProfile,
 } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-auth.js";
 import {
   getFirestore,
@@ -58,6 +59,25 @@ try {
 } catch (e) {
   console.warn("[store] Firestore 기본 인스턴스로 폴백:", e);
   db = getFirestore(app);
+}
+
+const FIREBASE_SDK_VERSION = "12.17.1";
+let messagingModulePromise = null;
+
+/**
+ * Firebase Cloud Messaging SDK를 지연 로드합니다.
+ * 클라이언트 모듈의 모든 Firebase SDK 버전/import를 store.js 한 곳에서 관리합니다.
+ */
+export function loadFirebaseMessaging() {
+  if (!messagingModulePromise) {
+    messagingModulePromise = import(
+      `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/firebase-messaging.js`
+    ).catch((err) => {
+      messagingModulePromise = null;
+      throw err;
+    });
+  }
+  return messagingModulePromise;
 }
 
 export { app, auth, db };
@@ -331,6 +351,15 @@ export async function setUserProfilePhoto(targetUid, photoURL) {
     console.error("[store] 프로필 사진 업데이트 오류:", err);
     throw err;
   }
+}
+
+/**
+ * 현재 로그인한 Firebase Auth 사용자의 displayName을 동기화합니다.
+ */
+export async function updateCurrentAuthProfile(displayName) {
+  const user = auth.currentUser;
+  if (!user || !displayName) return;
+  await updateProfile(user, { displayName });
 }
 
 // =========================================================
@@ -1061,4 +1090,26 @@ export async function removeDailyQuestionComment(dateStr, commentId) {
       lastUpdatedAt: Date.now(),
     });
   });
+}
+
+// =========================================================
+// 콕 찌르기 (Nudge) 실시간 문서 동기화
+// =========================================================
+
+export async function sendNudgeDoc(payload) {
+  const nudgeDocRef = doc(db, "daily_questions", "_latest_nudge");
+  await setDoc(nudgeDocRef, payload, { merge: true });
+}
+
+export function subscribeLatestNudge(onChange, onError) {
+  const nudgeDocRef = doc(db, "daily_questions", "_latest_nudge");
+  return onSnapshot(
+    nudgeDocRef,
+    (snap) => {
+      if (onChange) onChange(snap.exists() ? snap.data() : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+    }
+  );
 }

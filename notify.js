@@ -11,6 +11,7 @@ import {
   getPartnerPushInfo,
   getMyFcmTokens,
   getCurrentUserIdToken,
+  loadFirebaseMessaging,
 } from "./store.js";
 import {
   getMilestonesForDate,
@@ -21,7 +22,6 @@ import {
 } from "./dday.js";
 import { formatDateString, formatRelativeTime, escapeHtml } from "./ui.js";
 
-const FIREBASE_MESSAGING_URL = "https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging.js";
 const FCM_VAPID_KEY =
   "BMwoxyNkaOfECoLOtTqhnVp76x2U3_7FgE4b08fKPSKxDxQ-EKCJb2z7cMaPjWNtjIPHXBaYbUhHLL1p0Gc1KNo";
 const PUSH_PROXY_URL = "https://silent-mud-06b5.ehd8109.workers.dev";
@@ -159,7 +159,7 @@ function isPushCapable() {
 
 async function loadMessaging() {
   if (!messagingMod) {
-    messagingMod = await import(FIREBASE_MESSAGING_URL);
+    messagingMod = await loadFirebaseMessaging();
   }
   return messagingMod;
 }

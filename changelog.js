@@ -8,6 +8,14 @@ import { openModal, closeModal } from "./ui.js";
 // 업데이트 히스토리 데이터 (최신순)
 export const CHANGELOG_DATA = [
   {
+    version: "v4.1.4",
+    date: "2026.12.06",
+    type: "patch",
+    tag: "유지보수성 강화 & 스타일시트 경량화 리팩터링",
+    title: "Firebase SDK store.js 단일화 · 공개 저장소 README 익명화·현행화 · style.css 중복·미사용 규칙 1,422줄 정리",
+    desc: "1) Firebase SDK import 단일화: nudge.js, profile.js, notify.js에 흩어져 있던 Firebase Firestore/Auth/Messaging SDK 직접 import를 모두 store.js 헬퍼(sendNudgeDoc, subscribeLatestNudge, updateCurrentAuthProfile, loadFirebaseMessaging)로 통합해 향후 SDK 버전 관리를 단순화했습니다. 2) 문서 익명화 및 현행화: README.md에서 개인 식별 URL을 제거하고 최신 모듈 구조와 기능 설명을 중립적 표현으로 정비했습니다. 3) style.css 캐스케이드 보존 정리: 15개 미사용 클래스·키프레임과 858건의 덮어쓰기 중복 선언을 제거하고 126개 분할 선택자를 병합해 약 1,422줄(30.9KB)을 경량화했으며, 라이트/다크 모드 및 모바일 뷰포트별 캐스케이드 동등성 검증(차이 0건)을 통과했습니다.",
+  },
+  {
     version: "v4.1.3",
     date: "2026.12.06",
     type: "patch",
