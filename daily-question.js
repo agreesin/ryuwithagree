@@ -12,8 +12,10 @@ import {
   addDailyQuestionComment,
   removeDailyQuestionComment,
   subscribeQuestionState,
+  pinCurrentQuestion,
   advanceToNextQuestion,
   loadCompletedQuestions,
+  getCurrentUserIdToken,
 } from "./store.js";
 import {
   getCurrentUser,
@@ -25,10 +27,14 @@ import {
 import {
   getCoupleDays,
   checkSpecialDayQuestion,
-  getQuestionByOrder,
+  pickNextQuestion,
+  shouldUseAiQuestion,
+  buildAiQuestionContext,
+  extractQuestionHistory,
   sortCompletedQuestionsDescending,
 } from "./questions.js";
-import { getCurrentDdayItems, onDdayChange } from "./dday.js";
+import { isAiQuestionConfigured, requestAiQuestion } from "./question-ai.js";
+import { getCurrentDdayItems, onDdayChange, hasDdayLoaded } from "./dday.js";
 import { sendPushToPartner, showToastNotification } from "./notify.js";
 import {
   showError,
@@ -89,7 +95,7 @@ let historyEmptyEl = null;
 let historyListEl = null;
 
 // 내부 상태
-let questionState = { currentOrder: 1, completedIds: [] };
+let questionState = { currentOrder: 1, completedIds: [], currentQuestion: null };
 let activeDocId = null;
 let activeQuestionData = null;
 let currentQuestionDoc = null;
@@ -97,28 +103,201 @@ let unsubscribeQuestion = null;
 let unsubscribeState = null;
 let isViewingHistory = false;
 let isEditingMyAnswer = false;
+let isStateLoaded = false;
+let isHistoryLoaded = false;
+let cachedQuestionDocs = [];
+let cachedDiaryEntries = [];
+let pinningOrderInFlight = null;
+
+function findCachedDocById(docId) {
+  if (!docId || !Array.isArray(cachedQuestionDocs)) return null;
+  return cachedQuestionDocs.find((d) => d && d.id === docId) || null;
+}
+
+/**
+ * 지정된 회차(order)에 대해 AI(30%) 또는 1,000+ 로컬 풀에서 중복 없는 새 질문을 생성/선정합니다.
+ */
+async function resolveNewQuestionForOrder(order, { questionDocs = cachedQuestionDocs, allowAi = true } = {}) {
+  const safeOrder = Math.max(1, parseInt(order, 10) || 1);
+  const ddayItems = getCurrentDdayItems();
+  const today = new Date();
+  const coupleDays = getCoupleDays(ddayItems, today);
+  const excludeDocId = `order_${safeOrder}`;
+
+  if (allowAi && shouldUseAiQuestion(safeOrder) && isAiQuestionConfigured()) {
+    try {
+      const idToken = await getCurrentUserIdToken();
+      if (idToken) {
+        const context = buildAiQuestionContext({
+          order: safeOrder,
+          coupleDays,
+          targetDate: today,
+          ddayItems,
+          entries: cachedDiaryEntries,
+          questionDocs,
+        });
+        const history = extractQuestionHistory(questionDocs, excludeDocId);
+        const aiQ = await requestAiQuestion({
+          idToken,
+          context,
+          usedTextsSet: history.usedTexts,
+        });
+        if (aiQ && aiQ.text) {
+          return aiQ;
+        }
+      }
+    } catch (err) {
+      console.warn("[daily-question] AI 질문 생성 폴백:", err);
+    }
+  }
+
+  return pickNextQuestion({
+    order: safeOrder,
+    coupleDays,
+    targetDate: today,
+    questionDocs,
+    excludeDocId,
+  });
+}
 
 function determineCurrentQuestion() {
   const ddayItems = getCurrentDdayItems();
   const today = new Date();
-  const coupleDays = getCoupleDays(ddayItems, today);
 
-  const specialQ = checkSpecialDayQuestion(ddayItems, today);
-  const isSpecialCompleted = specialQ && questionState.completedIds.includes(specialQ.id);
+  if (hasDdayLoaded()) {
+    const specialQ = checkSpecialDayQuestion(ddayItems, today);
+    const isSpecialCompleted = specialQ && questionState.completedIds.includes(specialQ.id);
 
-  if (specialQ && !isSpecialCompleted) {
-    return {
-      docId: specialQ.id,
-      data: specialQ,
-    };
+    if (specialQ && !isSpecialCompleted) {
+      return {
+        docId: specialQ.id,
+        data: specialQ,
+        needsPin: false,
+      };
+    }
   }
 
   const order = questionState.currentOrder || 1;
-  const normalQ = getQuestionByOrder(order, coupleDays, today);
+  const docId = `order_${order}`;
+
+  // 1순위: Firestore _question_state에 고정된 현재 회차 질문 (두 사람 완벽 동기화)
+  if (
+    questionState.currentQuestion &&
+    questionState.currentQuestion.order === order &&
+    questionState.currentQuestion.text
+  ) {
+    return {
+      docId,
+      data: questionState.currentQuestion,
+      needsPin: false,
+    };
+  }
+
+  // 2순위: 이미 답변이 저장된 문서의 원문 질문 보존 (docId 일치 확인으로 이전 문서 잔류 방지)
+  const existingDoc =
+    (currentQuestionDoc?.id === docId && currentQuestionDoc?.question?.text
+      ? currentQuestionDoc
+      : null) || findCachedDocById(docId);
+  if (existingDoc?.question?.text) {
+    return {
+      docId,
+      data: existingDoc.question,
+      needsPin: false,
+    };
+  }
+
+  // 3순위: 미답변 & 미고정 회차 — D-Day·이력 로딩 완료 후 1회 선정·고정
   return {
-    docId: normalQ.id,
-    data: normalQ,
+    docId,
+    data: null,
+    needsPin: true,
+    order,
   };
+}
+
+async function ensureCurrentQuestionPinned(order) {
+  if (!getCurrentUser()) return;
+  if (!isStateLoaded || !isHistoryLoaded || !hasDdayLoaded()) return;
+  if (pinningOrderInFlight === order) return;
+
+  const docId = `order_${order}`;
+  if (findCachedDocById(docId)?.question?.text) return;
+  if (currentQuestionDoc?.id === docId && currentQuestionDoc?.question?.text) return;
+
+  pinningOrderInFlight = order;
+  try {
+    const picked = await resolveNewQuestionForOrder(order, {
+      questionDocs: cachedQuestionDocs,
+      allowAi: true,
+    });
+
+    // 비동기 완료 시점에 이미 상태가 바뀌었거나 열람 모드로 이동했으면 중단
+    if (!getCurrentUser() || (questionState.currentOrder || 1) !== order) return;
+
+    let finalQuestion = picked;
+    try {
+      const pinned = await pinCurrentQuestion(order, picked);
+      if (pinned && pinned.text) {
+        finalQuestion = pinned;
+      }
+    } catch (pinErr) {
+      console.warn("[daily-question] 현재 질문 고정 경고(로컬 표시 유지):", pinErr);
+    }
+
+    if (!isViewingHistory && activeDocId === docId) {
+      activeQuestionData = finalQuestion;
+      renderCurrentQuestionView();
+    }
+  } finally {
+    if (pinningOrderInFlight === order) {
+      pinningOrderInFlight = null;
+    }
+  }
+}
+
+function syncActiveQuestion() {
+  if (isViewingHistory) {
+    renderCurrentQuestionView();
+    return;
+  }
+
+  const q = determineCurrentQuestion();
+  const docChanged = activeDocId !== q.docId;
+  activeDocId = q.docId;
+
+  if (q.data) {
+    activeQuestionData = q.data;
+  } else if (docChanged) {
+    activeQuestionData = null;
+  }
+
+  if (getCurrentUser() && (docChanged || !unsubscribeQuestion)) {
+    listenToQuestionDoc(activeDocId);
+  } else {
+    renderCurrentQuestionView();
+  }
+
+  if (q.needsPin && isStateLoaded && isHistoryLoaded && hasDdayLoaded()) {
+    ensureCurrentQuestionPinned(q.order);
+  }
+}
+
+/**
+ * auth.js의 전체 문답 실시간 구독 결과를 이력 캐시로 연동합니다 (추가 읽기 없음).
+ */
+export function syncQuestionHistory(qDocs) {
+  cachedQuestionDocs = Array.isArray(qDocs) ? qDocs : [];
+  isHistoryLoaded = true;
+  if (getCurrentUser()) {
+    syncActiveQuestion();
+  }
+}
+
+/**
+ * auth.js의 일기 실시간 구독 결과를 AI 컨텍스트용 캐시로 연동합니다 (추가 읽기 없음).
+ */
+export function syncDiaryEntriesForQuestion(entries) {
+  cachedDiaryEntries = Array.isArray(entries) ? entries : [];
 }
 
 function listenToQuestionDoc(docId, { onLoaded = null } = {}) {
@@ -126,10 +305,14 @@ function listenToQuestionDoc(docId, { onLoaded = null } = {}) {
     unsubscribeQuestion();
     unsubscribeQuestion = null;
   }
+  currentQuestionDoc = null;
 
   let handledOnce = false;
   unsubscribeQuestion = subscribeDailyQuestion(docId, (docData) => {
-    currentQuestionDoc = docData;
+    currentQuestionDoc = docData ? { id: docId, ...docData } : null;
+    if (!isViewingHistory && docData?.question?.text && activeDocId === docId) {
+      activeQuestionData = docData.question;
+    }
     renderCurrentQuestionView();
     if (!handledOnce && typeof onLoaded === "function") {
       handledOnce = true;
@@ -141,13 +324,7 @@ function listenToQuestionDoc(docId, { onLoaded = null } = {}) {
 export function resetToLatestQuestion() {
   isViewingHistory = false;
   isEditingMyAnswer = false;
-  const q = determineCurrentQuestion();
-  activeDocId = q.docId;
-  activeQuestionData = q.data;
-  if (getCurrentUser()) {
-    listenToQuestionDoc(activeDocId);
-  }
-  renderCurrentQuestionView();
+  syncActiveQuestion();
 }
 
 /**
@@ -159,19 +336,24 @@ export function refreshQuestionView() {
 
 export function renderCurrentQuestionView() {
   try {
-    if (!activeQuestionData) {
+    if (!activeDocId) {
       const initQ = determineCurrentQuestion();
       activeDocId = initQ.docId;
-      activeQuestionData = initQ.data;
+      if (initQ.data) activeQuestionData = initQ.data;
     }
 
     if (dqLatestBtn) dqLatestBtn.hidden = !isViewingHistory;
     if (dqHistoryBannerEl) dqHistoryBannerEl.hidden = !isViewingHistory;
 
+    const fallbackOrder = questionState.currentOrder || 1;
     const displayBadge =
-      currentQuestionDoc?.question?.badge || activeQuestionData?.badge || "💌 오늘의 질문";
+      currentQuestionDoc?.question?.badge ||
+      activeQuestionData?.badge ||
+      `Q.${fallbackOrder}`;
     const displayText =
-      currentQuestionDoc?.question?.text || activeQuestionData?.text || "질문을 불러왔습니다.";
+      currentQuestionDoc?.question?.text ||
+      activeQuestionData?.text ||
+      "질문을 불러오는 중입니다...";
     const isSpecial = activeQuestionData?.isSpecial || currentQuestionDoc?.question?.isSpecial;
 
     if (badgeEl) {
@@ -518,19 +700,8 @@ export function startDailyQuestionSubscription() {
 
   unsubscribeState = subscribeQuestionState((state) => {
     questionState = state;
-    if (!isViewingHistory) {
-      const q = determineCurrentQuestion();
-      const docChanged = activeDocId !== q.docId;
-      activeDocId = q.docId;
-      activeQuestionData = q.data;
-      if (docChanged || !unsubscribeQuestion) {
-        listenToQuestionDoc(activeDocId);
-      } else {
-        renderCurrentQuestionView();
-      }
-    } else {
-      renderCurrentQuestionView();
-    }
+    isStateLoaded = true;
+    syncActiveQuestion();
   });
 }
 
@@ -546,7 +717,15 @@ export function stopDailyQuestionSubscription() {
     unsubscribeQuestion();
     unsubscribeQuestion = null;
   }
+  questionState = { currentOrder: 1, completedIds: [], currentQuestion: null };
+  activeDocId = null;
+  activeQuestionData = null;
   currentQuestionDoc = null;
+  cachedQuestionDocs = [];
+  cachedDiaryEntries = [];
+  isStateLoaded = false;
+  isHistoryLoaded = false;
+  pinningOrderInFlight = null;
   isViewingHistory = false;
   isEditingMyAnswer = false;
 }
@@ -658,11 +837,17 @@ export function initDailyQuestion() {
         return;
       }
 
+      const questionToSave = currentQuestionDoc?.question || activeQuestionData;
+      if (!activeDocId || !questionToSave?.text) {
+        showToastNotification("질문을 불러오는 중입니다. 잠시 후 다시 시도해 주세요.", "⏳");
+        return;
+      }
+
       submitBtn.disabled = true;
       submitBtn.textContent = "등록 중...";
 
       try {
-        const res = await saveDailyQuestionAnswer(activeDocId, activeQuestionData, text);
+        const res = await saveDailyQuestionAnswer(activeDocId, questionToSave, text);
         isEditingMyAnswer = false;
         renderCurrentQuestionView();
 
@@ -701,19 +886,48 @@ export function initDailyQuestion() {
       if (!ok) return;
 
       advanceBtn.disabled = true;
-      advanceBtn.textContent = "다음 질문 불러오는 중...";
+      advanceBtn.textContent = "다음 질문 준비 중...";
 
       try {
-        const isSpecial = activeQuestionData?.isSpecial;
+        const isSpecial = Boolean(activeQuestionData?.isSpecial || currentQuestionDoc?.question?.isSpecial);
         const currentOrder = questionState.currentOrder || 1;
         const nextOrder = isSpecial ? currentOrder : currentOrder + 1;
 
-        await advanceToNextQuestion(nextOrder, activeDocId);
+        // 방금 완료한 문답도 기출 이력에 확실히 포함시켜 중복 원천 차단
+        const effectiveDocs = Array.isArray(cachedQuestionDocs) ? [...cachedQuestionDocs] : [];
+        const completedQuestion = currentQuestionDoc?.question || activeQuestionData;
+        if (activeDocId && completedQuestion?.text && !effectiveDocs.some((d) => d.id === activeDocId)) {
+          effectiveDocs.push({
+            id: activeDocId,
+            question: completedQuestion,
+            answers: currentQuestionDoc?.answers || {},
+            lastUpdatedAt: Date.now(),
+          });
+        }
+
+        let nextQuestion = null;
+        const hasPinnedForNext =
+          questionState.currentQuestion &&
+          questionState.currentQuestion.order === nextOrder &&
+          Boolean(questionState.currentQuestion.text);
+
+        if (isSpecial && hasPinnedForNext) {
+          nextQuestion = questionState.currentQuestion;
+        } else {
+          nextQuestion = await resolveNewQuestionForOrder(nextOrder, {
+            questionDocs: effectiveDocs,
+            allowAi: true,
+          });
+        }
+
+        await advanceToNextQuestion(nextOrder, activeDocId, nextQuestion);
 
         showToastNotification(
           isSpecial
             ? "스페셜 문답 완료! 원래 순서로 복귀합니다 💌"
-            : `Q.${nextOrder} 질문이 새로 오픈되었습니다! 🎉`,
+            : nextQuestion?.isAi
+              ? `✨ 맞춤 질문 Q.${nextOrder}이 새로 오픈되었습니다!`
+              : `Q.${nextOrder} 질문이 새로 오픈되었습니다! 🎉`,
           "💌"
         );
       } catch (err) {
@@ -781,15 +995,7 @@ export function initDailyQuestion() {
   try {
     onDdayChange(() => {
       if (!isViewingHistory && getCurrentUser()) {
-        const q = determineCurrentQuestion();
-        const docChanged = activeDocId !== q.docId;
-        activeDocId = q.docId;
-        activeQuestionData = q.data;
-        if (docChanged) {
-          listenToQuestionDoc(activeDocId);
-        } else {
-          renderCurrentQuestionView();
-        }
+        syncActiveQuestion();
       }
     });
   } catch (e) {

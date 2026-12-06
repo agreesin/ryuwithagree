@@ -53,6 +53,7 @@ const ddaySubmitBtn = document.getElementById("dday-submit-btn");
 const ddayIconBtns = document.querySelectorAll(".dday-icon-btn");
 
 let currentDdayConfig = { mainId: null, items: [] };
+let isDdayLoaded = false;
 let selectedIcon = "💖";
 let editingDdayId = null;
 let isPastEventsExpanded = false;
@@ -60,6 +61,10 @@ let highlightFormTimer = null;
 
 export function getCurrentDdayItems() {
   return currentDdayConfig.items || [];
+}
+
+export function hasDdayLoaded() {
+  return isDdayLoaded;
 }
 
 function setActiveIcon(icon) {
@@ -724,6 +729,7 @@ export function startDdaySubscription() {
         currentDdayConfig = { mainId: null, items: [] };
       }
 
+      isDdayLoaded = true;
       updateHeaderBadge();
       if (ddayModal && !ddayModal.hidden) {
         renderDdayList();
@@ -740,4 +746,5 @@ export function stopDdaySubscription() {
     unsubscribeDday();
     unsubscribeDday = null;
   }
+  isDdayLoaded = false;
 }

@@ -41,6 +41,8 @@ import {
   refreshQuestionView,
   startDailyQuestionSubscription,
   stopDailyQuestionSubscription,
+  syncQuestionHistory,
+  syncDiaryEntriesForQuestion,
 } from "./daily-question.js";
 import { startNudgeSubscription, stopNudgeSubscription } from "./nudge.js";
 import { checkMonthlyReportNotification } from "./report.js";
@@ -193,6 +195,7 @@ async function grantAccess(user) {
         (entries) => {
           render(entries);
           checkNewUpdates(entries);
+          syncDiaryEntriesForQuestion(entries);
         },
         () => {
           showError("목록을 불러오지 못했습니다. 접근 권한을 확인하세요.");
@@ -207,6 +210,7 @@ async function grantAccess(user) {
     if (!stopWatchingQuestions) {
       stopWatchingQuestions = subscribeAllDailyQuestions((qDocs) => {
         updateQuestionNotifications(qDocs);
+        syncQuestionHistory(qDocs);
       });
     }
   } catch (e) {

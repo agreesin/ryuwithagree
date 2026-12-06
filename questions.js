@@ -1,185 +1,74 @@
 // =========================================================
-// questions.js - 사귄 일 수(D-Day) 맞춤형 커플 질문 엔진
+// questions.js - 사귄 일 수(D-Day) 맞춤형 커플 질문 엔진 (v4.1.2)
 //
-// 1. 커플 D-Day / 생일 당일 질문 최우선 배정
-// 2. 캘린더 특정 시즌 (크리스마스, 발렌타인 등) 질문 배정
-// 3. 사귄 일 수(D-Day)를 분석하여 단계별로 엄격히 필터링:
-//    - Phase 1 (1~50일): 풋풋한 시작/탐색기 (첫인상, 취향, 사소한 설렘)
-//    - Phase 2 (51~150일): 알콩달콩 적응기 (사소한 습관, 데이트 추억, 삐쳤을 때)
-//    - Phase 3 (151~365일): 애정 심화기 (가치관, 사계절 추억, 갈등 극복)
-//    - Phase 4 (366일 이상): 단단한 동반자 (연애 초반 비교, 10년 뒤 미래, 집)
-// 4. 오늘 날짜(YYYY-MM-DD) 기반 결정론적 해시로 두 사람 동기화
+// 1. 커플 D-Day / 생일 / 캘린더 시즌 스페셜 질문 최우선 배정
+// 2. 과거 Firestore 문답 이력(qid + 정규화 문구) 기반 중복 출제 원천 차단
+// 3. 18개 카테고리 분산 + 사귄 일 수(D-Day) 단계 적합도 기반 선정
+// 4. 5회차 계절 감성 질문은 미출제 계절 문항이 남았을 때만 출제 (소진 시 일반 풀 폴백)
+// 5. AI 맞춤 질문 30% 주기 판별(10회당 3회: 끝자리 3·6·9) 및 컨텍스트 요약 빌더 제공
 // =========================================================
 
-// 1. 특정 캘린더 시즌 / 기념일 질문 (월-일 기준)
-const CALENDAR_SEASON_QUESTIONS = [
-  {
-    month: 12,
-    date: [24, 25],
-    badge: "🎄 크리스마스 특별 질문",
-    text: "우리의 크리스마스에 산타 할아버지가 우리 둘만을 위해 소원을 하나 들어준다면?",
-  },
-  {
-    month: 12,
-    date: [31],
-    badge: "🎆 연말 특별 질문",
-    text: "올 한 해 동안 상대방에게 가장 고마웠던 순간과, 함께해서 가장 행복했던 기억은?",
-  },
-  {
-    month: 1,
-    date: [1],
-    badge: "🌅 새해 특별 질문",
-    text: "새해를 맞아 우리 둘이 올해 꼭 함께 달성하고 싶은 커플 버킷리스트는?",
-  },
-  {
-    month: 2,
-    date: [14],
-    badge: "🍫 발렌타인데이 질문",
-    text: "상대방을 떠올리면 생각나는 가장 달콤하고 설렜던 순간은 언제인가요?",
-  },
-  {
-    month: 3,
-    date: [14],
-    badge: "🍭 화이트데이 질문",
-    text: "상대방에게 줄 수 있는 세상에서 가장 달콤하고 특별한 선물은 무엇일까요?",
-  },
-  {
-    month: 5,
-    date: [14],
-    badge: "🌹 로즈데이 질문",
-    text: "상대방을 꽃에 비유한다면 어떤 꽃이고, 그 이유는 무엇인가요?",
-  },
-  {
-    month: 11,
-    date: [11],
-    badge: "🥢 빼빼로데이 질문",
-    text: "평소 상대방에게 꼭 전하고 싶었지만 쑥스러워 아껴두었던 사랑의 한마디는?",
-  },
-  {
-    month: 10,
-    date: [31],
-    badge: "🎃 할로윈 특별 질문",
-    text: "만약 우리 둘이 커플 코스튬을 입고 파티에 간다면 어떤 캐릭터를 해보고 싶나요?",
-  },
-  {
-    month: 4,
-    date: [1],
-    badge: "🃏 만우절 특별 질문",
-    text: "진짜인 척 상대방에게 쳤던 장난 중 가장 기억에 남는 것이나, 해보고 싶은 귀여운 장난은?",
-  },
-];
+import {
+  CALENDAR_SEASON_QUESTIONS,
+  SEASONAL_QUESTIONS,
+  ROMANCE_QUESTIONS_POOL,
+} from "./question-bank.js";
 
-// 2. 계절 감성 질문 (봄: 3~5월, 여름: 6~8월, 가을: 9~11월, 겨울: 12~2월)
-const SEASONAL_QUESTIONS = {
-  spring: [
-    "따스한 봄바람이 부는 날, 상대방의 손을 잡고 꼭 걷고 싶은 장소는 어디인가요?",
-    "봄날의 벚꽃 아래에서 상대방과 함께 찍고 싶은 인생 사진 포즈는?",
-    "상대방과 함께 떠나고 싶은 봄날의 피크닉 도시락 메뉴 1위는?",
-    "봄바람처럼 나를 설레게 만드는 상대방의 사소한 행동은?",
-  ],
-  summer: [
-    "더운 여름날, 우리 둘만의 가장 시원하고 완벽한 데이트 코스는? (바다 vs 계곡 vs 시원한 카페)",
-    "무더운 여름밤, 상대방과 함께 시원한 야식을 먹으며 보고 싶은 영화는?",
-    "여름휴가로 단둘이 조용한 휴양지에 간다면 꼭 챙겨갈 3가지는?",
-    "상대방과 함께 먹었던 여름 디저트 중 가장 맛있었던 것은?",
-  ],
-  autumn: [
-    "선선한 가을밤, 손잡고 밤산책을 하면서 상대방과 함께 듣고 싶은 노래는?",
-    "알록달록 단풍이 물든 계절, 상대방과 꼭 같이 가보고 싶은 가을 여행지는?",
-    "쌀쌀해진 날씨에 상대방의 주머니 속에 쏙 손을 넣었을 때의 기분은?",
-    "가을을 타는 나를 1초 만에 웃게 만들어주는 상대방만의 마법 같은 행동은?",
-  ],
-  winter: [
-    "눈이 펑펑 내리는 날, 창밖을 보며 상대방과 함께 마시고 싶은 따뜻한 음료는?",
-    "추운 겨울날 길거리에서 파는 겨울 간식 중 상대방과 나눠 먹고 싶은 것은?",
-    "추운 날씨에 서로의 꽁꽁 언 손과 볼을 녹여주는 우리만의 가장 다정한 방법은?",
-    "첫눈이 오는 순간 가장 먼저 생각나는 상대방의 표정이나 모습은?",
-  ],
+const TEXT_TO_META = new Map();
+
+export function normalizeQuestionText(text) {
+  return String(text || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// 기존 Firestore 이력(qid/category가 없던 구버전 문답)을 역매핑하기 위한 lookup 테이블
+for (const q of ROMANCE_QUESTIONS_POOL) {
+  TEXT_TO_META.set(normalizeQuestionText(q.text), {
+    qid: q.qid,
+    category: q.category,
+  });
+}
+for (const [seasonKey, list] of Object.entries(SEASONAL_QUESTIONS)) {
+  list.forEach((text, idx) => {
+    TEXT_TO_META.set(normalizeQuestionText(text), {
+      qid: `season_${seasonKey}_${idx + 1}`,
+      category: `season_${seasonKey}`,
+    });
+  });
+}
+
+const SEASON_META = {
+  spring: { label: "🌸 봄날 질문", nameKo: "봄" },
+  summer: { label: "🌊 여름 질문", nameKo: "여름" },
+  autumn: { label: "🍁 가을 질문", nameKo: "가을" },
+  winter: { label: "❄️ 겨울 질문", nameKo: "겨울" },
 };
 
-// 3. 연애 일수(D-Day) 단계별 질문 풀
-const ROMANCE_QUESTIONS_POOL = [
-  // ==========================================
-  // [Phase 1: 1~50일 - 풋풋한 시작/탐색기]
-  // ※ 연애 초반 비교, 10년 뒤 미래, 권태기 질문 절대 금지
-  // ==========================================
-  { minDays: 1, maxDays: 70, text: "우리가 처음 만났던 날, 상대방의 첫인상은 어땠나요?" },
-  { minDays: 1, maxDays: 70, text: "상대방에게 '이 사람이다!' 하고 호감이 확 커졌던 결정적인 순간은?" },
-  { minDays: 1, maxDays: 70, text: "우리 처음 사귀기로 한 날의 공기와 그때의 속마음은 어땠나요?" },
-  { minDays: 1, maxDays: 70, text: "처음 손을 잡거나 포옹했을 때 심장이 얼마나 뛰었나요?" },
-  { minDays: 1, maxDays: 90, text: "상대방이 나를 부를 때 가장 듣기 좋은 호칭이나 말투는?" },
-  { minDays: 1, maxDays: 90, text: "상대방의 얼굴이나 신체 부위 중 내가 가장 좋아하는 곳은?" },
-  { minDays: 1, maxDays: 90, text: "상대방을 동물에 비유한다면 어떤 동물일까요? 그 이유는?" },
-  { minDays: 1, maxDays: 90, text: "상대방의 냄새나 향기 중 나를 기분 좋게 해주는 향은?" },
-  { minDays: 1, maxDays: 90, text: "상대방의 카톡이나 연락을 기다릴 때 내 모습은 어떤가요?" },
-  { minDays: 1, maxDays: 120, text: "내가 생각하는 상대방의 가장 큰 매력 포인트 3가지는?" },
-  { minDays: 1, maxDays: 120, text: "아무것도 안 하고 누워서 뒹굴거리는 집 데이트 vs 하루 종일 밖에서 노는 데이트?" },
-  { minDays: 1, maxDays: 120, text: "상대방과 함께 먹었던 음식 중 가장 맛있고 기억에 남는 메뉴는?" },
-  { minDays: 1, maxDays: 120, text: "상대방과 함께 해본 것 중 '이건 진짜 우리 둘 다 잘 맞는다' 싶었던 취향은?" },
-  { minDays: 1, maxDays: 120, text: "상대방과 단둘이 드라이브하거나 산책할 때 듣고 싶은 노래는?" },
-  { minDays: 1, maxDays: 120, text: "최근에 상대방을 보며 '진짜 귀엽다' 혹은 '사랑스럽다'고 느낀 순간은?" },
-  { minDays: 1, maxDays: 120, text: "상대방이 지어주는 표정 중 내가 제일 좋아하는 표정은?" },
-  { minDays: 1, maxDays: 120, text: "상대방이 입었을 때 가장 예쁘거나 멋져 보이는 옷 스타일은?" },
-  { minDays: 1, maxDays: 120, text: "비 오는 날, 빗소리를 들으며 상대방과 함께 하고 싶은 것은?" },
-  { minDays: 1, maxDays: 120, text: "서로에게 지어준 별명이나 애칭 중 가장 마음에 드는 것은?" },
-  { minDays: 1, maxDays: 120, text: "요즘 나를 가장 설레게 만드는 상대방의 사소한 행동은?" },
-
-  // ==========================================
-  // [Phase 2: 40~180일 - 알콩달콩 적응기]
-  // ==========================================
-  { minDays: 40, maxDays: 200, text: "지금까지 우리가 함께했던 데이트 중 내 마음속 1위 레전드 데이트는?" },
-  { minDays: 40, maxDays: 250, text: "나만 알고 있는 상대방의 사소하고 귀여운 버릇이나 습관은?" },
-  { minDays: 40, maxDays: 250, text: "상대방이 피곤하거나 졸릴 때 나오는 특유의 귀여운 행동은?" },
-  { minDays: 40, maxDays: 250, text: "내가 삐쳤거나 서운할 때, 상대방이 어떻게 해주면 사르르 풀리나요?" },
-  { minDays: 40, maxDays: 300, text: "내가 상대방에게 가장 고맙게 느끼는 평소의 배려는 무엇인가요?" },
-  { minDays: 40, maxDays: 300, text: "상대방이 해준 칭찬 중 지금까지도 마음에 남아있는 가장 뿌듯한 말은?" },
-  { minDays: 50, maxDays: 300, text: "언젠가 꼭 상대방에게 직접 만들어주고 싶은 정성 가득한 요리는?" },
-  { minDays: 50, maxDays: 300, text: "상대방과 함께 여행 갔을 때 발견한 상대방의 의외의 매력은?" },
-  { minDays: 50, maxDays: 300, text: "상대방에게 최근 가장 심쿵했던 스킨십이나 순간은 언제였나요?" },
-  { minDays: 50, maxDays: 300, text: "만약 하루 동안 서로의 몸이 바뀐다면 가장 먼저 해보고 싶은 일은?" },
-  { minDays: 50, maxDays: 300, text: "최근에 상대방 때문에 빵 터져서 배꼽 잡고 웃었던 일은?" },
-  { minDays: 50, maxDays: 300, text: "상대방의 작은 변화(헤어, 옷, 기분 등)를 나는 얼마나 빨리 눈치채나요?" },
-  { minDays: 50, maxDays: 300, text: "지친 날 나를 충전해 주는 상대방의 특효약 같은 말이나 행동은?" },
-  { minDays: 50, maxDays: 300, text: "상대방과 함께 장을 보고 요리를 해 먹는 일상에 대해 어떻게 생각하나요?" },
-  { minDays: 50, maxDays: 300, text: "상대방에게 매일매일 해줘도 절대 질리지 않을 말은 무엇인가요?" },
-  { minDays: 50, maxDays: 300, text: "상대방이 나를 얼마나 사랑하는지 온몸으로 느껴졌던 순간은 언제인가요?" },
-  { minDays: 50, maxDays: 300, text: "상대방에게 받은 선물이나 편지 중 가장 아끼는 보물 1호는?" },
-  { minDays: 50, maxDays: 300, text: "상대방과 나의 성격 중 '이건 정반대인데 그래서 오히려 좋다'고 느끼는 점은?" },
-
-  // ==========================================
-  // [Phase 3: 120~400일 - 애정 심화기]
-  // ==========================================
-  { minDays: 120, maxDays: 500, text: "연인 사이에 이것만은 꼭 서로 지켜줬으면 하는 가장 중요한 약속 한 가지는?" },
-  { minDays: 120, maxDays: 600, text: "서로 의견이 다를 때 우리 둘이 가장 지혜롭게 풀어가는 방법은?" },
-  { minDays: 120, maxDays: 600, text: "상대방과 함께 있으면서 내 자신이 더 좋은 사람이 되어간다고 느끼는 순간은?" },
-  { minDays: 120, maxDays: 600, text: "상대방의 성격 중 내가 가장 닮고 싶거나 존경하는 부분은?" },
-  { minDays: 120, maxDays: 600, text: "상대방이 기분이 안 좋아 보일 때 내가 해줄 수 있는 최고의 위로는?" },
-  { minDays: 120, maxDays: 600, text: "상대방이 나에게 의지해주었을 때 가장 뿌듯했던 기억은?" },
-  { minDays: 120, maxDays: 600, text: "힘든 하루 끝에 상대방의 목소리를 듣거나 얼굴을 볼 때 드는 생각은?" },
-  { minDays: 120, maxDays: 600, text: "상대방과 나누었던 수많은 대화 중 마음속에 가장 깊이 박힌 한마디는?" },
-  { minDays: 120, maxDays: 600, text: "상대방에게 배운 것 중 내 삶을 더 긍정적으로 바꿔준 것이 있다면?" },
-  { minDays: 120, maxDays: 600, text: "내가 아플 때 상대방이 챙겨주었던 것 중 가장 감동이었던 것은?" },
-  { minDays: 150, maxDays: 600, text: "상대방과 함께 보낸 계절들 중 가장 애틋했던 계절은 언제인가요?" },
-  { minDays: 150, maxDays: 600, text: "우리가 처음 손잡고 찍었던 사진을 지금 다시 보면 어떤 기분이 드나요?" },
-  { minDays: 150, maxDays: 600, text: "우리가 함께 만든 수많은 추억들 중 사진으로 남기지 못해 아쉬운 순간은?" },
-  { minDays: 150, maxDays: 600, text: "만약 로또 1등에 당첨된다면 상대방을 위해 제일 먼저 해주고 싶은 선물은?" },
-  { minDays: 150, maxDays: 600, text: "서로가 서로의 인생에 나타나지 않았다면 지금 내 모습은 어땠을까요?" },
-  { minDays: 150, maxDays: 600, text: "우리의 연애를 색깔로 표현한다면 어떤 색깔에 가까울까요?" },
-
-  // ==========================================
-  // [Phase 4: 250일 이상 - 단단한 동반자 / 장기 연애]
-  // ==========================================
-  { minDays: 250, maxDays: 99999, text: "연애 초반과 비교했을 때, 지금 가장 편안해지고 좋아진 점은?" },
-  { minDays: 250, maxDays: 99999, text: "10년 뒤의 우리 둘은 어떤 모습으로 어디에서 살고 있을까요?" },
-  { minDays: 250, maxDays: 99999, text: "먼 훗날 둘이서 함께 꼭 살아보고 싶은 이상적인 집의 모습은?" },
-  { minDays: 250, maxDays: 99999, text: "우리가 나이가 지긋이 들어서도 꼭 함께 손잡고 하고 싶은 취미는?" },
-  { minDays: 250, maxDays: 99999, text: "둘이서 꼭 한 달 살기를 해보고 싶은 국내 또는 해외 도시는?" },
-  { minDays: 250, maxDays: 99999, text: "살면서 상대방과 꼭 함께 해보고 싶은 가장 큰 도전이나 버킷리스트는?" },
-  { minDays: 250, maxDays: 99999, text: "미래의 우리에게 지금의 이 예쁜 순간을 기억하도록 남기고 싶은 한마디는?" },
-  { minDays: 300, maxDays: 99999, text: "시간이 흐를수록 상대방이 더 소중하고 애틋해지는 순간은?" },
-  { minDays: 300, maxDays: 99999, text: "지금 이 순간, 상대방에게 가장 꼭 안기며 해주고 싶은 말은?" },
-  { minDays: 300, maxDays: 99999, text: "세상이 끝나는 날 단 하나의 기억만 남길 수 있다면, 상대방과의 어떤 기억을 남기고 싶나요?" },
+const AI_TONE_ROTATION = [
+  "최근 일기나 답변 속 소소한 에피소드에서 이어지는 따뜻하고 센스 있는 질문",
+  "다가오는 일정이나 계절 분위기와 잘 어우러지는 설레는 질문",
+  "일상 속 귀여운 취향이나 습관을 유쾌하게 풀어내는 티키타카 질문",
+  "두 사람의 추억과 고마움을 자연스럽게 떠올리게 하는 잔잔한 질문",
+  "가볍게 웃으며 답할 수 있는 재치 있는 상상 또는 선택형 질문",
+  "서로의 생각과 앞으로 함께 하고 싶은 일을 나누는 깊이 있는 질문",
 ];
+
+/**
+ * 질문 풀 통계 반환 (디버깅·검증용)
+ */
+export function getQuestionPoolStats() {
+  const totalSeasonal = Object.values(SEASONAL_QUESTIONS).reduce(
+    (sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0),
+    0
+  );
+  return {
+    totalGeneral: ROMANCE_QUESTIONS_POOL.length,
+    totalSeasonal,
+    totalCalendar: CALENDAR_SEASON_QUESTIONS.length,
+    totalAll: ROMANCE_QUESTIONS_POOL.length + totalSeasonal,
+  };
+}
 
 /**
  * 두 YYYY-MM-DD (또는 Date) 사이의 일수 차이를 타임존/DST 왜곡 없이 UTC 기준으로 계산합니다.
@@ -212,12 +101,13 @@ export function getCoupleDays(ddayItems = [], targetDate = new Date()) {
 }
 
 /**
- * 날짜 문자열(YYYY-MM-DD)을 기반으로 고유한 숫자 해시 계산
+ * 문자열 기반 결정론적 양의 정수 해시 계산
  */
-function getDayHash(dateStr) {
+function getDayHash(seedStr) {
   let hash = 0;
-  for (let i = 0; i < dateStr.length; i++) {
-    hash = (hash << 5) - hash + dateStr.charCodeAt(i);
+  const s = String(seedStr || "");
+  for (let i = 0; i < s.length; i++) {
+    hash = (hash << 5) - hash + s.charCodeAt(i);
     hash |= 0;
   }
   return Math.abs(hash);
@@ -234,133 +124,441 @@ function getSeasonKey(month) {
 }
 
 /**
- * 기준 날짜와 커플 D-Day를 기반으로 "오늘의 질문" 1개를 도출합니다.
- * @param {Array} ddayItems - dday.js의 기념일 목록
- * @param {Date} [targetDate=new Date()] - 대상 날짜 객체
- * @returns {Object} { id, badge, text, coupleDays }
+ * 사귄 일수 구간 [minDays, maxDays]와의 거리 계산 (구간 내부면 0)
  */
-export function getTodayQuestion(ddayItems = [], targetDate = new Date()) {
+function getPhaseDistance(q, safeDays) {
+  if (safeDays < q.minDays) return q.minDays - safeDays;
+  if (safeDays > q.maxDays) return safeDays - q.maxDays;
+  return 0;
+}
+
+/**
+ * AI 맞춤 질문 출제 회차 여부 (정확히 30%: 10회차당 3회 — 끝자리 3, 6, 9)
+ * - 5회차 계절 질문(5, 10)과 겹치지 않으며 매 3~4회차마다 균일하게 배치됩니다.
+ * @param {number} order
+ * @returns {boolean}
+ */
+export function shouldUseAiQuestion(order = 1) {
+  const safeOrder = Math.max(1, parseInt(order, 10) || 1);
+  const mod10 = safeOrder % 10;
+  return mod10 === 3 || mod10 === 6 || mod10 === 9;
+}
+
+/**
+ * Firestore daily_questions 문서 배열에서 기출 질문 이력과 카테고리 사용 통계를 추출합니다.
+ * @param {Array} questionDocs
+ * @param {string|null} [excludeDocId=null]
+ */
+export function extractQuestionHistory(questionDocs = [], excludeDocId = null) {
+  const usedTexts = new Set();
+  const usedQids = new Set();
+  const categoryCounts = new Map();
+  const askedTimeMap = new Map();
+  const recentEntries = [];
+
+  if (!Array.isArray(questionDocs)) {
+    return { usedTexts, usedQids, categoryCounts, recentCategories: [], askedTimeMap };
+  }
+
+  for (const docItem of questionDocs) {
+    if (!docItem || (excludeDocId && docItem.id === excludeDocId)) continue;
+    const q = docItem.question;
+    if (!q || !q.text) continue;
+
+    const normText = normalizeQuestionText(q.text);
+    if (!normText) continue;
+
+    const meta = TEXT_TO_META.get(normText);
+    const resolvedQid = q.qid || meta?.qid || null;
+    const resolvedCategory = q.category || meta?.category || (q.isAi ? "ai_custom" : null);
+
+    usedTexts.add(normText);
+    if (resolvedQid) usedQids.add(resolvedQid);
+
+    if (resolvedCategory) {
+      categoryCounts.set(resolvedCategory, (categoryCounts.get(resolvedCategory) || 0) + 1);
+    }
+
+    const docTime = docItem.lastUpdatedAt || docItem.completedAt || (q.order || 0);
+    const prevTime = askedTimeMap.get(normText) || 0;
+    if (docTime > prevTime) {
+      askedTimeMap.set(normText, docTime);
+    }
+
+    recentEntries.push({
+      time: docTime,
+      order: q.order || 0,
+      category: resolvedCategory,
+    });
+  }
+
+  recentEntries.sort((a, b) => {
+    if (b.order !== a.order) return b.order - a.order;
+    return b.time - a.time;
+  });
+
+  const recentCategories = recentEntries
+    .map((e) => e.category)
+    .filter(Boolean)
+    .slice(0, 8);
+
+  return { usedTexts, usedQids, categoryCounts, recentCategories, askedTimeMap };
+}
+
+/**
+ * AI 맞춤 질문 생성용 경량 컨텍스트를 구성합니다.
+ * - 이미지/그림/개인 이메일/실명 식별자는 포함하지 않고, 중립 화자 라벨과 요약 텍스트만 담습니다.
+ */
+export function buildAiQuestionContext({
+  order = 1,
+  coupleDays = 1,
+  targetDate = new Date(),
+  ddayItems = [],
+  entries = [],
+  questionDocs = [],
+} = {}) {
+  const safeOrder = Math.max(1, parseInt(order, 10) || 1);
+  const safeDays = Math.max(1, parseInt(coupleDays, 10) || 1);
   const curYear = targetDate.getFullYear();
-  const curMonth = targetDate.getMonth() + 1; // 1 ~ 12
+  const curMonth = targetDate.getMonth() + 1;
   const curDate = targetDate.getDate();
   const dateStr = `${curYear}-${String(curMonth).padStart(2, "0")}-${String(curDate).padStart(2, "0")}`;
+  const seasonKey = getSeasonKey(curMonth);
 
-  const coupleDays = getCoupleDays(ddayItems);
-
-  // ----------------------------------------------------
-  // 1순위: 커플 기념일 / 생일 당일 매칭
-  // ----------------------------------------------------
-  if (Array.isArray(ddayItems) && ddayItems.length > 0) {
+  // 1) 다가오는 일정(14일 이내) 및 최근 지난 일정(7일 이내)
+  const relevantEvents = [];
+  if (Array.isArray(ddayItems)) {
     for (const item of ddayItems) {
       if (!item || !item.date || typeof item.date !== "string") continue;
       const parts = item.date.split("-").map(Number);
-      if (parts.length < 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) continue;
+      if (parts.length < 3 || parts.some(isNaN)) continue;
       const [y, m, d] = parts;
+      const type = item.type || "count_up";
 
-      // (1) 생일 당일
-      if (item.type === "birthday" && m === curMonth && d === curDate) {
-        return {
-          id: `bday-${item.id}`,
-          badge: `🎂 ${item.title || "생일"} 특별 질문`,
-          text: `오늘 생일을 맞이한 소중한 사람에게 올 한 해 동안 꼭 선물해주고 싶은 가장 따뜻한 순간은?`,
-          coupleDays,
-        };
-      }
-
-      // (2) 사귄 날 (함께한 날) 카운트업
-      if (item.type === "count_up") {
-        const startDate = new Date(y, m - 1, d).getTime();
-        const targetMid = new Date(curYear, targetDate.getMonth(), curDate).getTime();
-        const diffDays = Math.floor((targetMid - startDate) / (1000 * 60 * 60 * 24)) + 1;
-
-        // 특별한 D-Day n일 (100일, 200일, 300일, 500일, 1000일...)
-        const specialDays = [100, 200, 300, 500, 1000, 1500, 2000, 3000];
-        if (specialDays.includes(diffDays)) {
-          return {
-            id: `dday-milestone-${diffDays}`,
-            badge: `💖 함께한 지 ${diffDays}일 기념 질문`,
-            text: `우리 함께한 지 벌써 ${diffDays}일째! 처음 만났을 때와 비교해서 지금 서로에 대해 가장 깊어진 점은?`,
-            coupleDays,
-          };
+      if (type === "event") {
+        const diffFromToday = -calcUtcDiffDays(y, m, d, targetDate); // 양수면 다가오는 날, 음수면 지난 날
+        if (diffFromToday >= -7 && diffFromToday <= 14) {
+          relevantEvents.push({
+            title: String(item.title || "일정").slice(0, 40),
+            type,
+            daysFromToday: diffFromToday,
+          });
         }
-
-        // 매년 n주년 당일 (월/일 일치하고 년도가 다를 때)
-        if (m === curMonth && d === curDate && curYear > y) {
-          const years = curYear - y;
-          return {
-            id: `anniversary-${years}y`,
-            badge: `🎉 함께한 지 ${years}주년 기념 질문`,
-            text: `우리가 연인이 된 지 벌써 ${years}주년! 지난 ${years}년 동안 가장 잊지 못할 추억과, 앞으로 함께 걸어갈 시간에 전하고 싶은 마음은?`,
-            coupleDays,
-          };
+      } else if (type === "birthday") {
+        let nextBdayY = curYear;
+        let diff = -calcUtcDiffDays(nextBdayY, m, d, targetDate);
+        if (diff < -7) {
+          nextBdayY += 1;
+          diff = -calcUtcDiffDays(nextBdayY, m, d, targetDate);
         }
-      }
-
-      // (3) 기타 맞춤 이벤트 당일
-      if (item.type === "event" && y === curYear && m === curMonth && d === curDate) {
-        return {
-          id: `event-${item.id}`,
-          badge: `🌟 ${item.title} 특별 질문`,
-          text: `오늘 맞이한 특별한 날('${item.title}'), 서로에게 전하고 싶은 가장 솔직하고 따뜻한 속마음은?`,
-          coupleDays,
-        };
+        if (diff >= -3 && diff <= 14) {
+          relevantEvents.push({
+            title: String(item.title || "생일").slice(0, 40),
+            type,
+            daysFromToday: diff,
+          });
+        }
       }
     }
   }
 
-  // ----------------------------------------------------
-  // 2순위: 특정 캘린더 시즌 / 기념일 매칭 (크리스마스, 발렌타인 등)
-  // ----------------------------------------------------
-  for (const s of CALENDAR_SEASON_QUESTIONS) {
-    if (s.month === curMonth && s.date.includes(curDate)) {
+  // 익명 화자 매핑 (uid -> "참여자 A" / "참여자 B")
+  const uidLabelMap = new Map();
+  const getAnonSpeaker = (uid) => {
+    const key = uid || "unknown";
+    if (!uidLabelMap.has(key)) {
+      uidLabelMap.set(key, uidLabelMap.size === 0 ? "참여자 A" : "참여자 B");
+    }
+    return uidLabelMap.get(key);
+  };
+
+  // 2) 최근 일기 요약 (최대 6건, 텍스트 발췌만)
+  const recentDiaries = (Array.isArray(entries) ? entries : [])
+    .slice(0, 6)
+    .map((e) => {
+      const dt = e.createdAt ? new Date(e.createdAt) : null;
+      const dLabel = dt
+        ? `${dt.getMonth() + 1}/${dt.getDate()}`
+        : "";
+      const title = String(e.title || "").trim().slice(0, 40);
+      const body = String(e.body || "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 120);
       return {
-        id: `cal-${s.month}-${curDate}`,
-        badge: s.badge,
-        text: s.text,
-        coupleDays,
+        date: dLabel,
+        speaker: getAnonSpeaker(e.uid),
+        mood: e.mood || "",
+        title,
+        excerpt: body,
+      };
+    })
+    .filter((d) => d.title || d.excerpt);
+
+  // 3) 최근 완료된 문답 요약 (최대 5건)
+  const sortedDocs = sortCompletedQuestionsDescending(
+    Array.isArray(questionDocs) ? [...questionDocs] : []
+  );
+  const recentQA = sortedDocs
+    .filter((d) => d?.question?.text && d?.answers && Object.keys(d.answers).length > 0)
+    .slice(0, 5)
+    .map((d) => {
+      const answers = Object.entries(d.answers || {}).map(([uid, ans]) => ({
+        speaker: getAnonSpeaker(uid),
+        text: String(ans?.text || "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 90),
+      }));
+      return {
+        question: normalizeQuestionText(d.question.text).slice(0, 100),
+        answers: answers.filter((a) => a.text),
+      };
+    });
+
+  // 4) 기출 질문 텍스트 목록 (최신 최대 120건 — AI 중복 방지용)
+  const usedQuestions = sortedDocs
+    .map((d) => normalizeQuestionText(d?.question?.text))
+    .filter(Boolean)
+    .slice(0, 120);
+
+  const history = extractQuestionHistory(questionDocs);
+  const suggestedTone = AI_TONE_ROTATION[(safeOrder - 1) % AI_TONE_ROTATION.length];
+
+  return {
+    order: safeOrder,
+    coupleDays: safeDays,
+    dateStr,
+    season: SEASON_META[seasonKey]?.nameKo || "계절",
+    relevantEvents: relevantEvents.slice(0, 6),
+    recentDiaries,
+    recentQA,
+    usedQuestions,
+    recentCategories: history.recentCategories.slice(0, 4),
+    suggestedTone,
+  };
+}
+
+/**
+ * 이력 기반 중복 방지 + 사귄 일수(D-Day) 적합도 + 카테고리 분산을 적용해 다음 일반 질문을 선정합니다.
+ * @param {Object} params
+ * @param {number} [params.order=1]
+ * @param {number} [params.coupleDays=30]
+ * @param {Date} [params.targetDate=new Date()]
+ * @param {Array} [params.questionDocs=[]]
+ * @param {Set<string>} [params.usedTexts]
+ * @param {Set<string>} [params.usedQids]
+ * @param {string|null} [params.excludeDocId=null]
+ * @returns {Object} 질문 객체
+ */
+export function pickNextQuestion({
+  order = 1,
+  coupleDays = 30,
+  targetDate = new Date(),
+  questionDocs = [],
+  usedTexts = null,
+  usedQids = null,
+  excludeDocId = null,
+} = {}) {
+  const safeOrder = Math.max(1, parseInt(order, 10) || 1);
+  const safeDays = Math.max(1, parseInt(coupleDays, 10) || 1);
+
+  const history = extractQuestionHistory(questionDocs, excludeDocId);
+  const usedTextsSet = new Set(history.usedTexts);
+  const usedQidsSet = new Set(history.usedQids);
+
+  if (usedTexts) {
+    for (const t of usedTexts) {
+      const nt = normalizeQuestionText(t);
+      if (nt) usedTextsSet.add(nt);
+    }
+  }
+  if (usedQids) {
+    for (const id of usedQids) {
+      if (id) usedQidsSet.add(id);
+    }
+  }
+
+  // 1) 5회차마다 현재 계절의 미출제 감성 질문 우선 배정 (소진 시 반복하지 않고 일반 풀로 폴백)
+  if (safeDays > 30 && safeOrder % 5 === 0) {
+    const seasonKey = getSeasonKey(targetDate.getMonth() + 1);
+    const seasonList = SEASONAL_QUESTIONS[seasonKey] || [];
+    const unusedSeasonal = [];
+    seasonList.forEach((text, idx) => {
+      const qid = `season_${seasonKey}_${idx + 1}`;
+      const norm = normalizeQuestionText(text);
+      if (!usedQidsSet.has(qid) && !usedTextsSet.has(norm)) {
+        unusedSeasonal.push({ qid, text, category: `season_${seasonKey}` });
+      }
+    });
+
+    if (unusedSeasonal.length > 0) {
+      const pickedSeason = unusedSeasonal[0];
+      const seasonLabel = SEASON_META[seasonKey]?.label || "✨ 계절 질문";
+      return {
+        id: `order_${safeOrder}`,
+        qid: pickedSeason.qid,
+        category: pickedSeason.category,
+        order: safeOrder,
+        isSpecial: false,
+        source: "seasonal",
+        badge: `${seasonLabel} · Q.${safeOrder} · D+${safeDays}`,
+        text: pickedSeason.text,
+        coupleDays: safeDays,
       };
     }
   }
 
-  // ----------------------------------------------------
-  // 3순위: 계절 감성 질문 (일요일 배정, 단 풋풋한 1단계인 1~50일 커플은 연애 질문 위주로 갈 수 있게 고려)
-  // ----------------------------------------------------
+  // 2) 일반 질문 풀에서 미출제 문항만 필터링
+  const unusedGeneral = ROMANCE_QUESTIONS_POOL.filter(
+    (q) => !usedQidsSet.has(q.qid) && !usedTextsSet.has(normalizeQuestionText(q.text))
+  );
+
+  // 3) 전체 1,000+ 문항이 모두 소진된 경우: 가장 오래전에 출제했던 문항부터 안전 순환
+  if (unusedGeneral.length === 0) {
+    const recentAvoid = new Set(history.recentCategories.slice(0, 3));
+    const sortedByOldest = [...ROMANCE_QUESTIONS_POOL].sort((a, b) => {
+      const tA = history.askedTimeMap.get(normalizeQuestionText(a.text)) || 0;
+      const tB = history.askedTimeMap.get(normalizeQuestionText(b.text)) || 0;
+      return tA - tB;
+    });
+    const diverseFallback = sortedByOldest.find((q) => !recentAvoid.has(q.category)) || sortedByOldest[0];
+
+    return {
+      id: `order_${safeOrder}`,
+      qid: diverseFallback.qid,
+      category: diverseFallback.category,
+      order: safeOrder,
+      isSpecial: false,
+      source: "local_cycle",
+      badge: `Q.${safeOrder} · D+${safeDays}`,
+      text: diverseFallback.text,
+      coupleDays: safeDays,
+    };
+  }
+
+  // 4) 현재 사귄 일 수(safeDays) 적합도 우선 선별
+  const phaseMatched = unusedGeneral.filter(
+    (q) => safeDays >= q.minDays && safeDays <= q.maxDays
+  );
+
+  let candidatePool = phaseMatched;
+  if (candidatePool.length === 0) {
+    // 현재 구간 미출제 질문이 없으면 가장 근접한 구간(거리 최소 그룹)으로 자연 확장
+    let minDist = Infinity;
+    for (const q of unusedGeneral) {
+      const dist = getPhaseDistance(q, safeDays);
+      if (dist < minDist) minDist = dist;
+    }
+    candidatePool = unusedGeneral.filter((q) => getPhaseDistance(q, safeDays) <= minDist + 30);
+  }
+
+  // 5) 카테고리 분산 선택: 직전 3회차 카테고리 회피 + 적게 쓰인 카테고리 우선 균형 배분
+  const recent3 = new Set(history.recentCategories.slice(0, 3));
+  const recent1 = new Set(history.recentCategories.slice(0, 1));
+
+  let diversePool = candidatePool.filter((q) => !recent3.has(q.category));
+  if (diversePool.length === 0) {
+    diversePool = candidatePool.filter((q) => !recent1.has(q.category));
+  }
+  if (diversePool.length === 0) {
+    diversePool = candidatePool;
+  }
+
+  // 카테고리별 그룹화
+  const byCategory = new Map();
+  for (const q of diversePool) {
+    const cat = q.category || "general";
+    if (!byCategory.has(cat)) byCategory.set(cat, []);
+    byCategory.get(cat).push(q);
+  }
+
+  // 사용 횟수가 적은 카테고리 우선 정렬 + 회차 시드 기반 결정론적 분산
+  const categoryEntries = Array.from(byCategory.entries()).map(([cat, list]) => ({
+    cat,
+    list,
+    usedCount: history.categoryCounts.get(cat) || 0,
+    tieHash: getDayHash(`cat:${safeOrder}:${cat}`),
+  }));
+
+  categoryEntries.sort((a, b) => {
+    if (a.usedCount !== b.usedCount) return a.usedCount - b.usedCount;
+    return a.tieHash - b.tieHash;
+  });
+
+  const chosenCatEntry = categoryEntries[0];
+  const chosenList = chosenCatEntry.list;
+  const pickIdx = getDayHash(`item:${safeOrder}:${chosenCatEntry.cat}`) % chosenList.length;
+  const selected = chosenList[pickIdx];
+
+  return {
+    id: `order_${safeOrder}`,
+    qid: selected.qid,
+    category: selected.category,
+    order: safeOrder,
+    isSpecial: false,
+    source: "local",
+    badge: `Q.${safeOrder} · D+${safeDays}`,
+    text: selected.text,
+    coupleDays: safeDays,
+  };
+}
+
+/**
+ * 회차 번호(order: 1, 2, 3...)에 해당하는 일반 질문 반환 (하위 호환 래퍼)
+ */
+export function getQuestionByOrder(
+  order = 1,
+  coupleDays = 30,
+  targetDate = new Date(),
+  options = {}
+) {
+  return pickNextQuestion({
+    order,
+    coupleDays,
+    targetDate,
+    ...options,
+  });
+}
+
+/**
+ * 기준 날짜와 커플 D-Day를 기반으로 "오늘의 질문" 1개를 도출합니다 (레거시 호환용).
+ */
+export function getTodayQuestion(ddayItems = [], targetDate = new Date()) {
+  const curYear = targetDate.getFullYear();
+  const curMonth = targetDate.getMonth() + 1;
+  const curDate = targetDate.getDate();
+  const dateStr = `${curYear}-${String(curMonth).padStart(2, "0")}-${String(curDate).padStart(2, "0")}`;
+
+  const coupleDays = getCoupleDays(ddayItems, targetDate);
+
+  const special = checkSpecialDayQuestion(ddayItems, targetDate);
+  if (special) return special;
+
   const dayHash = getDayHash(dateStr);
-  const dayOfWeek = targetDate.getDay(); // 0: 일요일
+  const dayOfWeek = targetDate.getDay();
 
   if (dayOfWeek === 0 && coupleDays > 40) {
     const seasonKey = getSeasonKey(curMonth);
     const seasonList = SEASONAL_QUESTIONS[seasonKey];
     const sIndex = dayHash % seasonList.length;
-    const seasonLabels = {
-      spring: "🌸 봄날의 감성 질문",
-      summer: "🌊 여름날의 감성 질문",
-      autumn: "🍁 가을날의 감성 질문",
-      winter: "❄️ 겨울날의 감성 질문",
-    };
-
     return {
       id: `season-${seasonKey}-${sIndex}`,
-      badge: seasonLabels[seasonKey],
+      badge: SEASON_META[seasonKey]?.label || "✨ 계절 질문",
       text: seasonList[sIndex],
       coupleDays,
     };
   }
 
-  // ----------------------------------------------------
-  // 4순위: 현재 사귄 일 수(coupleDays)에 유효한 질문들만 필터링하여 결정론적 배정
-  // ----------------------------------------------------
   const validQuestions = ROMANCE_QUESTIONS_POOL.filter(
     (q) => coupleDays >= q.minDays && coupleDays <= q.maxDays
   );
-
-  // 만약 필터링 결과가 비어있다면 전체 중 가장 근접한 질문 풀 사용
   const pool = validQuestions.length > 0 ? validQuestions : ROMANCE_QUESTIONS_POOL;
-  const qIndex = dayHash % pool.length;
-  const selected = pool[qIndex];
+  const selected = pool[dayHash % pool.length];
 
   return {
-    id: `daily-q-${dayHash % 999 + 1}`,
+    id: `daily-q-${(dayHash % 999) + 1}`,
+    qid: selected.qid,
     badge: `오늘의 질문 · D+${coupleDays}`,
     text: selected.text,
     coupleDays,
@@ -368,9 +566,9 @@ export function getTodayQuestion(ddayItems = [], targetDate = new Date()) {
 }
 
 /**
- * [신규] 오늘이 특별한 기념일(100일, n주년, 생일, 크리스마스 등)인지 감지하여 스페셜 질문 반환
+ * 오늘이 특별한 기념일(50/100일, n주년, 생일, 크리스마스 등)인지 감지하여 스페셜 질문 반환
  * @param {Array} ddayItems - 디데이 항목들
- * @param {Date} targetDate - 대상 날짜 객체 (기본 오늘)
+ * @param {Date} [targetDate=new Date()] - 대상 날짜 객체 (기본 오늘)
  * @returns {Object|null} 스페셜 질문 객체 또는 null
  */
 export function checkSpecialDayQuestion(ddayItems, targetDate = new Date()) {
@@ -382,8 +580,10 @@ export function checkSpecialDayQuestion(ddayItems, targetDate = new Date()) {
   // 1. 디데이/기념일/생일 체크
   if (Array.isArray(ddayItems)) {
     for (const item of ddayItems) {
-      if (!item.date) continue;
-      const [y, m, d] = item.date.split("-").map(Number);
+      if (!item || !item.date || typeof item.date !== "string") continue;
+      const parts = item.date.split("-").map(Number);
+      if (parts.length < 3 || parts.some(isNaN)) continue;
+      const [y, m, d] = parts;
 
       // 생일
       if (item.type === "birthday" && m === curMonth && d === curDate) {
@@ -397,7 +597,7 @@ export function checkSpecialDayQuestion(ddayItems, targetDate = new Date()) {
       }
 
       // 사귄 날짜 카운트업 (dday.js 마일스톤 규칙 통일: 1년 이내 50일 단위, 이후 100일 단위)
-      if (item.type === "count_up") {
+      if ((item.type || "count_up") === "count_up") {
         const diffDays = calcUtcDiffDays(y, m, d, targetDate) + 1;
         const isFirstYear = diffDays <= 365;
         const isDayMilestone = diffDays > 0 && (isFirstYear ? diffDays % 50 === 0 : diffDays % 100 === 0);
@@ -454,67 +654,6 @@ export function checkSpecialDayQuestion(ddayItems, targetDate = new Date()) {
 }
 
 /**
- * 회차 번호(order: 1, 2, 3...)에 해당하는 일반 질문 반환
- * - 현재 사귄 일 수(coupleDays)에 맞는 단계 질문 풀을 우선 배정하고,
- * - 5회차마다 현재 계절 감성 질문(SEASONAL_QUESTIONS)을 자연스럽게 섞어 제공합니다.
- * @param {number} order - 1부터 시작하는 회차 번호
- * @param {number} coupleDays - 현재 사귄 일수
- * @param {Date} [targetDate=new Date()]
- * @returns {Object} 질문 객체
- */
-export function getQuestionByOrder(order = 1, coupleDays = 30, targetDate = new Date()) {
-  const safeOrder = Math.max(1, parseInt(order, 10) || 1);
-  const safeDays = Math.max(1, parseInt(coupleDays, 10) || 1);
-
-  // 5회차마다 계절 감성 질문 1개 배정 (40일 초과 커플)
-  if (safeDays > 40 && safeOrder % 5 === 0) {
-    const seasonKey = getSeasonKey(targetDate.getMonth() + 1);
-    const seasonList = SEASONAL_QUESTIONS[seasonKey] || [];
-    if (seasonList.length > 0) {
-      const seasonLabels = {
-        spring: "🌸 봄날 질문",
-        summer: "🌊 여름 질문",
-        autumn: "🍁 가을 질문",
-        winter: "❄️ 겨울 질문",
-      };
-      const sIdx = (Math.floor(safeOrder / 5) - 1) % seasonList.length;
-      return {
-        id: `order_${safeOrder}`,
-        order: safeOrder,
-        isSpecial: false,
-        badge: `${seasonLabels[seasonKey]} · Q.${safeOrder} (D+${safeDays})`,
-        text: seasonList[sIdx],
-        coupleDays: safeDays,
-      };
-    }
-  }
-
-  // 1) 현재 사귄 일 수에 적합한 질문 우선 추출
-  const phaseMatched = ROMANCE_QUESTIONS_POOL.filter(
-    (q) => safeDays >= q.minDays && safeDays <= q.maxDays
-  );
-
-  // 2) 소진 시 나머지 풀을 근접 단계순으로 이어 붙여 중복 최소화
-  const matchedSet = new Set(phaseMatched);
-  const restPool = ROMANCE_QUESTIONS_POOL.filter((q) => !matchedSet.has(q)).sort(
-    (a, b) => Math.abs(a.minDays - safeDays) - Math.abs(b.minDays - safeDays)
-  );
-  const orderedPool = phaseMatched.length > 0 ? [...phaseMatched, ...restPool] : restPool;
-
-  const index = (safeOrder - 1) % orderedPool.length;
-  const questionItem = orderedPool[index];
-
-  return {
-    id: `order_${safeOrder}`,
-    order: safeOrder,
-    isSpecial: false,
-    badge: `Q.${safeOrder} · D+${safeDays}`,
-    text: questionItem.text,
-    coupleDays: safeDays,
-  };
-}
-
-/**
  * 지난 문답 목록을 가장 최근에 쓴 질문 우선으로 내림차순 정렬합니다.
  * (최신 작성/수정 시간순, 작성 시간 동일하거나 없으면 회차 번호 역순)
  * @param {Array} items
@@ -549,4 +688,3 @@ export function sortCompletedQuestionsDescending(items) {
     return orderB - orderA;
   });
 }
-

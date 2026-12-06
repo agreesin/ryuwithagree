@@ -5,7 +5,7 @@
 importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js");
 importScripts("https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js");
 
-const APP_CACHE_NAME = "ryudiary-shell-v4-7";
+const APP_CACHE_NAME = "ryudiary-shell-v4-8";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -26,6 +26,8 @@ const SHELL_ASSETS = [
   "./notify.js",
   "./nudge.js",
   "./profile.js",
+  "./question-ai.js",
+  "./question-bank.js",
   "./questions.js",
   "./render.js",
   "./report.js",

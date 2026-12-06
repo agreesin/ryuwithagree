@@ -378,6 +378,17 @@ export function logout() {
   return signOut(auth);
 }
 
+export async function getCurrentUserIdToken() {
+  const user = auth.currentUser;
+  if (!user || typeof user.getIdToken !== "function") return null;
+  try {
+    return await user.getIdToken();
+  } catch (err) {
+    console.warn("[store] ID 토큰 획득 경고:", err);
+    return null;
+  }
+}
+
 // =========================================================
 // 일기 CRUD
 // =========================================================
@@ -753,21 +764,74 @@ export function subscribeQuestionState(onChange) {
         onChange({
           currentOrder: data.currentOrder || 1,
           completedIds: Array.isArray(data.completedIds) ? data.completedIds : [],
+          currentQuestion: data.currentQuestion || null,
         });
       } else {
-        const initState = { currentOrder: 1, completedIds: [], updatedAt: Date.now() };
+        const initState = {
+          currentOrder: 1,
+          completedIds: [],
+          currentQuestion: null,
+          updatedAt: Date.now(),
+        };
         setDoc(stateDoc, initState, { merge: true }).catch(() => {});
         onChange(initState);
       }
     },
     (err) => {
       console.warn("[store] 문답 상태 구독 오류:", err);
-      onChange({ currentOrder: 1, completedIds: [] });
+      onChange({ currentOrder: 1, completedIds: [], currentQuestion: null });
     }
   );
 }
 
-export async function advanceToNextQuestion(nextOrder, completedQuestionId) {
+/**
+ * 현재 미답변 회차에 고정된 질문이 아직 없을 때 트랜잭션으로 1회만 고정(Pinning)합니다.
+ * - 두 사용자가 동시에 접속하더라도 최초 1회 선정된 질문으로 완벽 동기화됩니다.
+ */
+export async function pinCurrentQuestion(order, questionData) {
+  const user = auth.currentUser;
+  if (!user || !questionData || !questionData.text) return null;
+  if (typeof navigator !== "undefined" && !navigator.onLine) return questionData;
+
+  const stateDoc = doc(db, "daily_questions", "_question_state");
+  const targetOrder = Math.max(1, parseInt(order, 10) || 1);
+
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(stateDoc);
+    const curData = snap.exists()
+      ? snap.data()
+      : { currentOrder: targetOrder, completedIds: [], currentQuestion: null };
+    const curOrder = curData.currentOrder || 1;
+
+    if (curOrder !== targetOrder) {
+      return curData.currentQuestion || null;
+    }
+
+    if (curData.currentQuestion && curData.currentQuestion.order === targetOrder && curData.currentQuestion.text) {
+      return curData.currentQuestion;
+    }
+
+    const pinned = {
+      ...questionData,
+      id: `order_${targetOrder}`,
+      order: targetOrder,
+      pinnedAt: Date.now(),
+    };
+
+    tx.set(
+      stateDoc,
+      {
+        currentOrder: targetOrder,
+        currentQuestion: pinned,
+        updatedAt: Date.now(),
+      },
+      { merge: true }
+    );
+    return pinned;
+  });
+}
+
+export async function advanceToNextQuestion(nextOrder, completedQuestionId, nextQuestion = null) {
   const user = auth.currentUser;
   if (!user) throw new Error("로그인이 필요합니다.");
 
@@ -780,29 +844,52 @@ export async function advanceToNextQuestion(nextOrder, completedQuestionId) {
       updatedAt: Date.now(),
     };
     if (completedQuestionId) updatePayload.completedIds = arrayUnion(completedQuestionId);
+    if (nextQuestion && nextQuestion.text) {
+      updatePayload.currentQuestion = {
+        ...nextQuestion,
+        id: `order_${targetOrder}`,
+        order: targetOrder,
+        pinnedAt: Date.now(),
+      };
+    }
     return commitWrite(setDoc(stateDoc, updatePayload, { merge: true }));
   }
 
-  // 트랜잭션으로 동시 클릭 시 회차 중복 증가(스킵) 방지
+  // 트랜잭션으로 동시 클릭 시 회차 중복 증가(스킵) 및 질문 덮어쓰기 방지
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(stateDoc);
-    const curData = snap.exists() ? snap.data() : { currentOrder: 1, completedIds: [] };
+    const curData = snap.exists()
+      ? snap.data()
+      : { currentOrder: 1, completedIds: [], currentQuestion: null };
+    const curOrder = curData.currentOrder || 1;
     const existingCompleted = Array.isArray(curData.completedIds) ? curData.completedIds : [];
     const nextCompleted =
       completedQuestionId && !existingCompleted.includes(completedQuestionId)
         ? [...existingCompleted, completedQuestionId]
         : existingCompleted;
-    const resolvedOrder = Math.max(curData.currentOrder || 1, targetOrder);
+    const resolvedOrder = Math.max(curOrder, targetOrder);
 
-    tx.set(
-      stateDoc,
-      {
-        currentOrder: resolvedOrder,
-        completedIds: nextCompleted,
-        updatedAt: Date.now(),
-      },
-      { merge: true }
-    );
+    const hasPinnedForResolved =
+      curData.currentQuestion &&
+      curData.currentQuestion.order === resolvedOrder &&
+      Boolean(curData.currentQuestion.text);
+
+    const txPayload = {
+      currentOrder: resolvedOrder,
+      completedIds: nextCompleted,
+      updatedAt: Date.now(),
+    };
+
+    if (nextQuestion && nextQuestion.text && (!hasPinnedForResolved || resolvedOrder > curOrder)) {
+      txPayload.currentQuestion = {
+        ...nextQuestion,
+        id: `order_${resolvedOrder}`,
+        order: resolvedOrder,
+        pinnedAt: Date.now(),
+      };
+    }
+
+    tx.set(stateDoc, txPayload, { merge: true });
   });
 }
 
@@ -880,7 +967,8 @@ export async function saveDailyQuestionAnswer(docId, questionData, answerText) {
     });
   }
 
-  if (isBothAnswered) {
+  // 스페셜 문답은 양쪽 답변 확인 후 '다음 질문 열기'를 눌렀을 때 completedIds에 기록해 화면 조기 이탈을 방지
+  if (isBothAnswered && !questionData?.isSpecial) {
     const stateDoc = doc(db, "daily_questions", "_question_state");
     setDoc(stateDoc, { completedIds: arrayUnion(docId) }, { merge: true }).catch(() => {});
   }
