@@ -2,7 +2,7 @@
 // firebase-messaging-sw.js - FCM 백그라운드 푸시 + PWA 오프라인 앱 셸 서비스 워커
 // =========================================================
 
-const APP_CACHE_NAME = "ryudiary-shell-v4-12";
+const APP_CACHE_NAME = "ryudiary-shell-v4-13";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
