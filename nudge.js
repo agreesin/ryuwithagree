@@ -6,7 +6,11 @@
 
 import { sendNudgeDoc, subscribeLatestNudge } from "./store.js";
 import { getCurrentUser, getCurrentProfiles, getPartnerInfo } from "./state.js";
-import { sendPushToPartner, showToastNotification } from "./notify.js";
+import {
+  sendPushToPartner,
+  showToastNotification,
+  markFirestoreNotifHandled,
+} from "./notify.js";
 import { showError, openModal, closeModal, formatDateString } from "./ui.js";
 import { switchViewTab } from "./calendar.js";
 import { resetToLatestQuestion } from "./daily-question.js";
@@ -368,6 +372,10 @@ export async function triggerQuickNudge(type = "free", triggerBtn = null) {
       privateTitle: "💌 류이어리",
       privateMessage: "새로운 알림이 도착했습니다.",
       tag: "diary-nudge",
+      target: {
+        type: "nudge",
+        nudgeType: type,
+      },
     }).catch((err) => {
       console.warn("[nudge] 백그라운드 푸시 전송 경고:", err);
     });
@@ -425,6 +433,7 @@ export function startNudgeSubscription() {
         document.body.classList.remove("duo-shake");
       }, 700);
 
+      markFirestoreNotifHandled();
       showReceivedNudgeModal(data);
     },
     (err) => {
@@ -553,6 +562,46 @@ export function initNudge() {
       updateDiaryNudgeStatus();
     }
   }, 10000);
+
+  window.addEventListener("diary:open-nudge", (e) => {
+    const nudgeType = e.detail?.nudgeType || "free";
+    if (nudgeType === "question") {
+      resetToLatestQuestion();
+      switchViewTab("question");
+      setTimeout(() => {
+        const input = document.getElementById("dq-my-input");
+        if (input && !input.closest("[hidden]")) {
+          input.focus();
+        } else {
+          document
+            .getElementById("daily-question-section")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }, 260);
+      return;
+    }
+
+    if (nudgeType === "diary") {
+      switchViewTab("feed");
+      const openBtn = document.getElementById("composer-compact-open-btn");
+      const editorSec = document.getElementById("editor-section");
+      if (editorSec && editorSec.hidden && openBtn) {
+        openBtn.click();
+      } else {
+        setTimeout(() => document.getElementById("body-input")?.focus(), 250);
+      }
+      return;
+    }
+
+    switchViewTab("feed");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (freeNudgeBtn) {
+      freeNudgeBtn.classList.remove("highlight-flash");
+      void freeNudgeBtn.offsetWidth;
+      freeNudgeBtn.classList.add("highlight-flash");
+      setTimeout(() => freeNudgeBtn.classList.remove("highlight-flash"), 1800);
+    }
+  });
 
   updateAllNudgeBadges();
 }

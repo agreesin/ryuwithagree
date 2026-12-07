@@ -106,8 +106,8 @@ async function commitWrite(promise) {
     await new Promise((r) => setTimeout(r, 80));
     return { queuedOffline: true };
   }
-  await promise;
-  return { queuedOffline: false };
+  const result = await promise;
+  return { queuedOffline: false, result };
 }
 
 function extractTokensFromDoc(data) {
@@ -472,7 +472,8 @@ export async function addEntry({ title, body, image, images, mood, drawingData }
     entryData.drawingData = drawingData;
   }
 
-  return commitWrite(addDoc(entriesRef, entryData));
+  const res = await commitWrite(addDoc(entriesRef, entryData));
+  return { queuedOffline: res.queuedOffline, id: res.result?.id || null };
 }
 
 /**
@@ -527,11 +528,12 @@ export async function addComment(entryId, text, parentId = null) {
   }
 
   const entryRef = doc(db, "entries", entryId);
-  return commitWrite(
+  const res = await commitWrite(
     updateDoc(entryRef, {
       comments: arrayUnion(comment),
     })
   );
+  return { queuedOffline: res.queuedOffline, commentId: comment.id };
 }
 
 export async function updateComment(entryId, commentId, newText) {
@@ -634,7 +636,7 @@ export async function addNotice(text) {
 
   const authorName = cachedProfiles[user.uid] || user.displayName || "이름 없음";
 
-  return commitWrite(
+  const res = await commitWrite(
     addDoc(noticesRef, {
       text: text,
       author: authorName,
@@ -642,6 +644,7 @@ export async function addNotice(text) {
       createdAt: Date.now(),
     })
   );
+  return { queuedOffline: res.queuedOffline, id: res.result?.id || null };
 }
 
 export async function updateNotice(id, text) {

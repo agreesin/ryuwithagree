@@ -18,6 +18,7 @@ export const UI_ICONS = {
   zoomIn: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M11 8v6M8 11h6"/></svg>`,
   chevronUp: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>`,
   chevronDown: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`,
+  chevronRight: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>`,
   brush: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08"/><path d="M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"/></svg>`,
   camera: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`,
   archive: `<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>`,
@@ -146,6 +147,18 @@ export function closeAllModals() {
     closeModal(m);
   });
   document.body.classList.remove("modal-open");
+}
+
+/**
+ * 잠금 모달(2차 암호 등)을 제외한 열려 있는 일반 모달·라이트박스를 모두 닫습니다.
+ */
+export function closeNonLockedModals() {
+  const openModals = document.querySelectorAll(".modal-overlay:not([hidden])");
+  openModals.forEach((m) => {
+    if (!isModalLocked(m)) {
+      closeModal(m);
+    }
+  });
 }
 
 /**

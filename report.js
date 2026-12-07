@@ -685,9 +685,10 @@ export function checkMonthlyReportNotification() {
 
     const title = `💌 ${prevY}년 ${prevM}월 월간 레포트 도착!`;
     const body = `지난달 추억과 감정 분석이 담긴 월간 레포트가 발행되었어요 💕`;
+    const reportTarget = { type: "report", year: prevY, month: prevM };
 
-    showToastNotification(body, "📊");
-    showSystemNotification(title, body, "diary-report");
+    showToastNotification(body, "📊", { target: reportTarget });
+    showSystemNotification(title, body, "diary-report", { target: reportTarget });
     startTitleBlink(body);
 
     checkReportBadge();
@@ -799,6 +800,17 @@ export function initReport() {
 
   if (prevSlideBtn) prevSlideBtn.addEventListener("click", prevSlide);
   if (nextSlideBtn) nextSlideBtn.addEventListener("click", nextSlide);
+
+  window.addEventListener("diary:open-report", (e) => {
+    const y = Number(e.detail?.year);
+    const m = Number(e.detail?.month);
+    if (y && m) {
+      openReportModal(y, m);
+    } else {
+      const { year, month } = getPreviousYearMonth();
+      openReportModal(year, month);
+    }
+  });
 
   initTouchSwipe();
   checkReportBadge();

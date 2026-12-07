@@ -328,6 +328,11 @@ export function createCommentsSection(entry, idPrefix = "") {
               privateTitle: "💌 류이어리",
               privateMessage: "새 답글이 도착했습니다.",
               tag: "diary-comment",
+              target: {
+                type: "comment",
+                entryId: entry.id,
+                commentId: res?.commentId || null,
+              },
             }).catch(() => {});
           }
         } catch (error) {
@@ -417,6 +422,11 @@ export function createCommentsSection(entry, idPrefix = "") {
           privateTitle: "💌 류이어리",
           privateMessage: "새 댓글이 도착했습니다.",
           tag: "diary-comment",
+          target: {
+            type: "comment",
+            entryId: entry.id,
+            commentId: res?.commentId || null,
+          },
         }).catch(() => {});
       }
     } catch (error) {

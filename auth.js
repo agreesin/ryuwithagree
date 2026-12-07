@@ -37,6 +37,7 @@ import {
   syncUserFcm,
   resetNotifyState,
   checkTodayMilestoneNotifications,
+  notifyAppUnlocked,
 } from "./notify.js";
 import { startDdaySubscription, stopDdaySubscription } from "./dday.js";
 import {
@@ -220,9 +221,10 @@ async function grantAccess(user) {
     console.warn("[auth] 문답 알림 구독 경고:", e);
   }
 
-  // 로그인 완료 후 당일 기념일 알림 확인 (월간 레포트 알림은 일기 로드 완료 시 report.js에서 실행)
+  // 로그인 완료 후 당일 기념일 알림 확인 및 대기 중 푸시 딥링크 실행
   try {
     checkTodayMilestoneNotifications();
+    notifyAppUnlocked();
   } catch (e) {
     console.warn("[auth] 주기 알림 검사 경고:", e);
   }
@@ -410,6 +412,7 @@ export function initAuth() {
         } catch (e) {
           console.warn("[auth] sessionStorage 접근 실패:", e);
         }
+        resetNotifyState({ clearPending: true });
         await clearActivityBeforeLogout(curUser.uid);
       }
       logout();
@@ -459,6 +462,7 @@ export function initAuth() {
         } catch (e) {
           console.warn("[auth] sessionStorage 접근 실패:", e);
         }
+        resetNotifyState({ clearPending: true });
         await clearActivityBeforeLogout(curUser.uid);
       }
       closeModal(passcodeModal);

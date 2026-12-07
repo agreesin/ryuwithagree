@@ -108,6 +108,7 @@ let isHistoryLoaded = false;
 let cachedQuestionDocs = [];
 let cachedDiaryEntries = [];
 let pinningOrderInFlight = null;
+let pendingQuestionOpen = null;
 
 function findCachedDocById(docId) {
   if (!docId || !Array.isArray(cachedQuestionDocs)) return null;
@@ -582,11 +583,37 @@ function renderComments(myAnswer, partnerAnswer) {
   }, 50);
 }
 
+function focusAndHighlightQuestionTarget(targetId = null) {
+  setTimeout(() => {
+    const el =
+      (targetId && document.getElementById(targetId)) ||
+      document.getElementById("dq-answers-wrap") ||
+      document.getElementById("daily-question-section");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.remove("highlight-flash");
+      void el.offsetWidth;
+      el.classList.add("highlight-flash");
+      setTimeout(() => el.classList.remove("highlight-flash"), 1800);
+    }
+  }, 120);
+}
+
 /**
  * 특정 문답 문서 ID(과거 문답 포함)를 직접 열어 표시합니다.
  */
 function openQuestionByDocId(docId, targetId = null) {
-  if (!docId) return;
+  if (!isStateLoaded) {
+    pendingQuestionOpen = { docId: docId || null, targetId: targetId || null };
+    return;
+  }
+
+  if (!docId) {
+    resetToLatestQuestion();
+    focusAndHighlightQuestionTarget(targetId);
+    return;
+  }
+
   const currentQ = determineCurrentQuestion();
   isViewingHistory = docId !== currentQ.docId;
   isEditingMyAnswer = false;
@@ -598,19 +625,7 @@ function openQuestionByDocId(docId, targetId = null) {
         activeQuestionData = docData.question;
         renderCurrentQuestionView();
       }
-      setTimeout(() => {
-        const el =
-          (targetId && document.getElementById(targetId)) ||
-          document.getElementById("dq-answers-wrap") ||
-          document.getElementById("daily-question-section");
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth", block: "center" });
-          el.classList.remove("highlight-flash");
-          void el.offsetWidth;
-          el.classList.add("highlight-flash");
-          setTimeout(() => el.classList.remove("highlight-flash"), 1800);
-        }
-      }, 120);
+      focusAndHighlightQuestionTarget(targetId);
     },
   });
 }
@@ -702,6 +717,11 @@ export function startDailyQuestionSubscription() {
     questionState = state;
     isStateLoaded = true;
     syncActiveQuestion();
+    if (pendingQuestionOpen) {
+      const pending = pendingQuestionOpen;
+      pendingQuestionOpen = null;
+      openQuestionByDocId(pending.docId, pending.targetId);
+    }
   });
 }
 
@@ -726,6 +746,7 @@ export function stopDailyQuestionSubscription() {
   isStateLoaded = false;
   isHistoryLoaded = false;
   pinningOrderInFlight = null;
+  pendingQuestionOpen = null;
   isViewingHistory = false;
   isEditingMyAnswer = false;
 }
@@ -865,6 +886,10 @@ export function initDailyQuestion() {
           privateTitle: "💌 류이어리",
           privateMessage: "오늘의 질문에 새 답변이 도착했습니다.",
           tag: "diary-question",
+          target: {
+            type: "question-answer",
+            docId: activeDocId,
+          },
         }).catch(() => {});
       } catch (err) {
         console.error(err);
@@ -958,7 +983,7 @@ export function initDailyQuestion() {
       }
 
       try {
-        await addDailyQuestionComment(activeDocId, text);
+        const savedComment = await addDailyQuestionComment(activeDocId, text);
         if (commentInputEl) commentInputEl.value = "";
         showToastNotification("메시지가 전송되었습니다! 💬", "💌");
 
@@ -972,6 +997,11 @@ export function initDailyQuestion() {
           privateTitle: "💌 류이어리",
           privateMessage: "오늘의 질문에 새 메시지가 도착했습니다.",
           tag: "diary-question",
+          target: {
+            type: "question-comment",
+            docId: activeDocId,
+            commentId: savedComment?.id || null,
+          },
         }).catch(() => {});
       } catch (err) {
         console.error(err);
@@ -985,12 +1015,10 @@ export function initDailyQuestion() {
     });
   }
 
-  // 알림 클릭 시 과거 문답 직접 열람 이벤트 수신
+  // 알림 클릭 시 최신/과거 문답 직접 열람 이벤트 수신
   window.addEventListener("diary:open-question", (e) => {
-    const { docId, targetId } = e.detail || {};
-    if (docId) {
-      openQuestionByDocId(docId, targetId);
-    }
+    const { docId = null, targetId = null } = e.detail || {};
+    openQuestionByDocId(docId, targetId);
   });
 
   // D-Day 변경 리스너 (로그인 상태일 때만 구독 전환)

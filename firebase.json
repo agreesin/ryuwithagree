@@ -15,7 +15,8 @@
       "cloudflare-worker-fcm.js",
       "cloudflare-worker-question-ai.js",
       "README.md",
-      "firestore.rules"
+      "firestore.rules",
+      "**/*.txt"
     ],
     "headers": [
       {

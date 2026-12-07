@@ -14,3 +14,5 @@ cloudflare-worker-fcm.js
 cloudflare-worker-question-ai.js
 node_modules
 node_modules/**
+*.txt
+**/*.txt

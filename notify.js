@@ -20,7 +20,13 @@ import {
   openDdayModal,
   calculateDdayInfo,
 } from "./dday.js";
-import { formatDateString, formatRelativeTime, escapeHtml } from "./ui.js";
+import {
+  formatDateString,
+  formatRelativeTime,
+  escapeHtml,
+  closeNonLockedModals,
+  UI_ICONS,
+} from "./ui.js";
 
 const FCM_VAPID_KEY =
   "BMwoxyNkaOfECoLOtTqhnVp76x2U3_7FgE4b08fKPSKxDxQ-EKCJb2z7cMaPjWNtjIPHXBaYbUhHLL1p0Gc1KNo";
@@ -44,6 +50,7 @@ const appStartTime = Date.now();
 let isInitialEntriesLoad = true;
 let knownEntryIds = new Set();
 let knownCommentIds = new Set();
+let knownReactionKeys = new Set();
 let isInitialQuestionsLoad = true;
 let knownQuestionAnsKeys = new Set();
 let knownQuestionCommentKeys = new Set();
@@ -53,6 +60,41 @@ let titleInterval = null;
 let cachedEntries = [];
 let cachedQuestionDocs = [];
 let lastFirestoreNotifTime = 0;
+
+// 딥링크 이동 대기 큐 및 앱 잠금 해제/초기 로드 상태
+const STORAGE_KEY_PENDING_NOTIF = "diary_pending_notif_target_v1";
+const PENDING_NOTIF_TTL_MS = 5 * 60 * 1000;
+const NOTIF_QUERY_KEYS = [
+  "notif",
+  "notifTag",
+  "entryId",
+  "commentId",
+  "docId",
+  "nudgeType",
+  "noticeId",
+  "year",
+  "month",
+];
+const VALID_NOTIF_TYPES = new Set([
+  "entry",
+  "comment",
+  "reaction",
+  "question-answer",
+  "question-comment",
+  "nudge",
+  "notice",
+  "dday",
+  "report",
+  "notif-center",
+]);
+
+let isAppUnlockedForNotify = false;
+let hasLoadedEntriesForNotify = false;
+let hasLoadedQuestionsForNotify = false;
+let hasLoadedNoticesForNotify = false;
+let pendingNotificationTarget = null;
+let swMessageListenerBound = false;
+const handledSwClickIds = new Set();
 
 let messagingMod = null;
 let fcmMessaging = null;
@@ -126,10 +168,11 @@ function isNotificationRead(item) {
 /**
  * 로그아웃 시 알림 내부 상태 초기화
  */
-export function resetNotifyState() {
+export function resetNotifyState({ clearPending = false } = {}) {
   isInitialEntriesLoad = true;
   knownEntryIds.clear();
   knownCommentIds.clear();
+  knownReactionKeys.clear();
   isInitialQuestionsLoad = true;
   knownQuestionAnsKeys.clear();
   knownQuestionCommentKeys.clear();
@@ -138,15 +181,286 @@ export function resetNotifyState() {
   loadedReadUid = null;
   readNotificationIds = new Set();
   readAllTimestamp = 0;
+  isAppUnlockedForNotify = false;
+  hasLoadedEntriesForNotify = false;
+  hasLoadedQuestionsForNotify = false;
+  hasLoadedNoticesForNotify = false;
+  if (clearPending) {
+    clearPendingNotificationTarget();
+  }
   stopTitleBlink();
   if (notifDropdown) notifDropdown.hidden = true;
   if (notifBadge) notifBadge.hidden = true;
+}
+
+export function markFirestoreNotifHandled() {
+  lastFirestoreNotifTime = Date.now();
 }
 
 function getAppBaseUrl() {
   if (typeof window === "undefined") return "https://ryuwithagree.firebaseapp.com/";
   const basePath = location.pathname.substring(0, location.pathname.lastIndexOf("/") + 1) || "/";
   return `${location.origin}${basePath}`;
+}
+
+/**
+ * 알림 클릭 시 이동할 목적지를 URL 쿼리 파라미터로 인코딩합니다 (개인정보/본문 미포함).
+ */
+export function buildNotificationUrl(target = null) {
+  const baseUrl = getAppBaseUrl();
+  if (!target || typeof target !== "object" || !target.type) {
+    return baseUrl;
+  }
+
+  try {
+    const url = new URL(baseUrl);
+    url.searchParams.set("notif", String(target.type));
+    if (target.entryId) url.searchParams.set("entryId", String(target.entryId));
+    if (target.commentId) url.searchParams.set("commentId", String(target.commentId));
+    if (target.docId) url.searchParams.set("docId", String(target.docId));
+    if (target.nudgeType) url.searchParams.set("nudgeType", String(target.nudgeType));
+    if (target.noticeId) url.searchParams.set("noticeId", String(target.noticeId));
+    if (target.year) url.searchParams.set("year", String(target.year));
+    if (target.month) url.searchParams.set("month", String(target.month));
+    return url.href;
+  } catch {
+    return baseUrl;
+  }
+}
+
+function mapTagToFallbackTarget(tag) {
+  switch (tag) {
+    case "diary-question":
+      return { type: "question-answer" };
+    case "diary-notice":
+      return { type: "notice" };
+    case "diary-nudge":
+      return { type: "nudge", nudgeType: "free" };
+    case "diary-dday":
+      return { type: "dday" };
+    case "diary-report":
+      return { type: "report" };
+    case "diary-test":
+      return { type: "notif-center" };
+    case "diary-entry":
+    case "diary-comment":
+    case "diary-reaction":
+      return { type: "entry" };
+    default:
+      return null;
+  }
+}
+
+function parseNotificationTargetFromUrl(urlStr, fallbackTag = "") {
+  let params = null;
+  if (urlStr) {
+    try {
+      const origin =
+        typeof location !== "undefined" ? location.origin : "https://ryuwithagree.firebaseapp.com";
+      const parsed = new URL(urlStr, origin);
+      params = parsed.searchParams;
+    } catch {
+      params = null;
+    }
+  }
+
+  const rawType = params?.get("notif") || "";
+  if (VALID_NOTIF_TYPES.has(rawType)) {
+    const entryId = params.get("entryId") || "";
+    const commentId = params.get("commentId") || "";
+    const docId = params.get("docId") || "";
+    const nudgeType = params.get("nudgeType") || "";
+    const noticeId = params.get("noticeId") || "";
+    const year = Number(params.get("year")) || null;
+    const month = Number(params.get("month")) || null;
+
+    const target = { type: rawType };
+    if (entryId) target.entryId = entryId;
+    if (commentId) target.commentId = commentId;
+    if (docId) target.docId = docId;
+    if (nudgeType) target.nudgeType = nudgeType;
+    if (noticeId) target.noticeId = noticeId;
+    if (year) target.year = year;
+    if (month) target.month = month;
+
+    if (rawType === "comment" && commentId) {
+      target.targetId = `comment-${commentId}`;
+      target.notifId = `comment-${commentId}`;
+    } else if ((rawType === "entry" || rawType === "reaction") && entryId) {
+      target.targetId = `entry-${entryId}`;
+      if (rawType === "entry") target.notifId = `entry-${entryId}`;
+    } else if (rawType === "question-comment" && commentId) {
+      target.targetId = `dq-comment-item-${commentId}`;
+      if (docId) target.notifId = `dq-comment-${docId}-${commentId}`;
+    } else if (rawType === "question-answer") {
+      target.targetId = "dq-answers-wrap";
+    }
+
+    return target;
+  }
+
+  const tagHint = params?.get("notifTag") || fallbackTag || "";
+  return mapTagToFallbackTarget(tagHint);
+}
+
+function savePendingTargetToSession(target) {
+  try {
+    if (!target) {
+      sessionStorage.removeItem(STORAGE_KEY_PENDING_NOTIF);
+      return;
+    }
+    sessionStorage.setItem(
+      STORAGE_KEY_PENDING_NOTIF,
+      JSON.stringify({ target, savedAt: Date.now() })
+    );
+  } catch {
+    // sessionStorage 제한 안전 무시
+  }
+}
+
+function loadPendingTargetFromSession() {
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY_PENDING_NOTIF);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.target || Date.now() - Number(parsed.savedAt || 0) > PENDING_NOTIF_TTL_MS) {
+      sessionStorage.removeItem(STORAGE_KEY_PENDING_NOTIF);
+      return null;
+    }
+    return parsed.target;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingNotificationTarget() {
+  pendingNotificationTarget = null;
+  savePendingTargetToSession(null);
+}
+
+function queuePendingNotificationTarget(target) {
+  if (!target || typeof target !== "object") return;
+  pendingNotificationTarget = target;
+  savePendingTargetToSession(target);
+}
+
+function isTargetReadyToExecute(target) {
+  if (!isAppUnlockedForNotify || !getCurrentUser()) return false;
+  if (!target || !target.type) return false;
+
+  if (target.type === "entry" || target.type === "comment" || target.type === "reaction") {
+    return !target.entryId || hasLoadedEntriesForNotify;
+  }
+  if (target.type === "notice") {
+    return !target.noticeId || hasLoadedNoticesForNotify;
+  }
+  if (target.type === "report") {
+    return hasLoadedEntriesForNotify;
+  }
+  return true;
+}
+
+function flushPendingNotificationTarget() {
+  if (!pendingNotificationTarget) return;
+  if (!isTargetReadyToExecute(pendingNotificationTarget)) return;
+
+  const target = pendingNotificationTarget;
+  clearPendingNotificationTarget();
+  navigateToNotificationTarget(target);
+}
+
+/**
+ * 2차 암호 통과 및 메인 앱 진입 완료 시 대기 중인 푸시 딥링크를 실행합니다.
+ */
+export function notifyAppUnlocked() {
+  isAppUnlockedForNotify = true;
+  if (!pendingNotificationTarget) {
+    pendingNotificationTarget = loadPendingTargetFromSession();
+  }
+  flushPendingNotificationTarget();
+}
+
+/**
+ * 공지사항 초기 로드가 완료되었음을 알리고 대기 중인 공지 딥링크를 실행합니다.
+ */
+export function notifyNoticesLoaded() {
+  hasLoadedNoticesForNotify = true;
+  flushPendingNotificationTarget();
+}
+
+function captureInitialNotificationFromUrl() {
+  if (typeof window === "undefined") return;
+
+  const urlTarget = parseNotificationTargetFromUrl(location.href);
+  if (urlTarget) {
+    queuePendingNotificationTarget(urlTarget);
+    try {
+      const cleaned = new URL(location.href);
+      let mutated = false;
+      NOTIF_QUERY_KEYS.forEach((key) => {
+        if (cleaned.searchParams.has(key)) {
+          cleaned.searchParams.delete(key);
+          mutated = true;
+        }
+      });
+      if (mutated && history.replaceState) {
+        history.replaceState(null, "", cleaned.pathname + cleaned.search + cleaned.hash);
+      }
+    } catch {
+      // URL 정리 실패 안전 무시
+    }
+    return;
+  }
+
+  const saved = loadPendingTargetFromSession();
+  if (saved) {
+    pendingNotificationTarget = saved;
+  }
+}
+
+function handleSwNotificationMessage(data) {
+  if (!data || data.type !== "diary:notification-click") return;
+  if (data.clickId) {
+    if (handledSwClickIds.has(data.clickId)) return;
+    handledSwClickIds.add(data.clickId);
+    if (handledSwClickIds.size > 50) {
+      const first = handledSwClickIds.values().next().value;
+      handledSwClickIds.delete(first);
+    }
+  }
+
+  const target = parseNotificationTargetFromUrl(data.url, data.tag || "");
+  if (target) {
+    navigateToNotificationTarget(target);
+  }
+}
+
+function bindServiceWorkerMessageBridge() {
+  if (swMessageListenerBound) return;
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  swMessageListenerBound = true;
+
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    handleSwNotificationMessage(event.data);
+  });
+
+  // 포커스 복귀 직후 앱이 초기화 중이었다면 SW에 임시 보관된 클릭 이벤트 확인 요청
+  const requestPendingFromSw = (worker) => {
+    try {
+      worker?.postMessage({ type: "diary:sw-check-pending" });
+    } catch {
+      // 무시
+    }
+  };
+
+  if (navigator.serviceWorker.controller) {
+    requestPendingFromSw(navigator.serviceWorker.controller);
+  }
+  navigator.serviceWorker.ready
+    .then((reg) => {
+      requestPendingFromSw(reg.active);
+    })
+    .catch(() => {});
 }
 
 function isPushCapable() {
@@ -186,16 +500,19 @@ async function initFcm() {
       payload.data?.body ||
       payload.data?.message ||
       "새 소식이 도착했습니다 ✨";
+    const tag = payload.data?.tag || "diary-update";
+    const rawUrl = payload.data?.url || payload.fcmOptions?.link || "";
+    const target = parseNotificationTargetFromUrl(rawUrl, tag);
     const isTestPush = title.includes("테스트");
 
     // 포그라운드에서 Firestore 리스너가 이미 인앱 토스트를 띄운 경우 중복 억제
     if (!isTestPush && Date.now() - lastFirestoreNotifTime < 6000) return;
 
-    showToastNotification(`${title}: ${message}`, "🔔");
+    showToastNotification(`${title}: ${message}`, "🔔", target ? { target } : {});
 
     // 앱을 보고 있는 중에는 OS 알림을 중복 생성하지 않음 (테스트 푸시·비활성 탭만 예외)
     if (isTestPush || document.visibilityState !== "visible") {
-      showSystemNotification(title, message, payload.data?.tag || "diary-update");
+      showSystemNotification(title, message, tag, target ? { target } : {});
     }
   });
 
@@ -373,6 +690,7 @@ async function sendTestPush() {
       message: "내 기기에 알림이 정상 도착했습니다! ✨",
       targetTokens: myTokens,
       tag: "diary-test",
+      target: { type: "notif-center" },
     });
 
     showToastNotification("내 기기로 테스트 푸시를 보냈습니다! 3~5초 뒤 확인해 보세요 🔔", "✅");
@@ -384,12 +702,20 @@ async function sendTestPush() {
   }
 }
 
-export function showToastNotification(message, icon = "💌") {
+export function showToastNotification(message, icon = "💌", options = {}) {
   if (!toastContainer) return;
 
+  const opts = options && typeof options === "object" ? options : {};
+  const hasAction = Boolean(opts.target || typeof opts.onClick === "function");
+  const displayMs = Number(opts.duration) > 0 ? Number(opts.duration) : hasAction ? 5500 : 4000;
+
   const toast = document.createElement("div");
-  toast.className = "toast-item";
-  toast.setAttribute("role", "status");
+  toast.className = hasAction ? "toast-item toast-clickable" : "toast-item";
+  toast.setAttribute("role", hasAction ? "button" : "status");
+  if (hasAction) {
+    toast.setAttribute("tabindex", "0");
+    toast.setAttribute("aria-label", `${message} (눌러서 이동)`);
+  }
 
   const iconSpan = document.createElement("span");
   iconSpan.className = "toast-icon";
@@ -401,22 +727,81 @@ export function showToastNotification(message, icon = "💌") {
 
   toast.appendChild(iconSpan);
   toast.appendChild(textSpan);
-  toastContainer.appendChild(toast);
 
-  setTimeout(() => {
+  if (hasAction) {
+    const chevronSpan = document.createElement("span");
+    chevronSpan.className = "toast-chevron";
+    chevronSpan.setAttribute("aria-hidden", "true");
+    chevronSpan.innerHTML = UI_ICONS.chevronRight;
+    toast.appendChild(chevronSpan);
+  }
+
+  let dismissed = false;
+  let hideTimer = null;
+
+  const dismissToast = () => {
+    if (dismissed) return;
+    dismissed = true;
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
     toast.classList.add("toast-hide");
     setTimeout(() => {
       if (toast.parentNode) {
         toast.parentNode.removeChild(toast);
       }
-    }, 400);
-  }, 4000);
+    }, 320);
+  };
+
+  const scheduleHide = (delay) => {
+    if (dismissed) return;
+    if (hideTimer) clearTimeout(hideTimer);
+    hideTimer = setTimeout(dismissToast, delay);
+  };
+
+  if (hasAction) {
+    const activateToast = (e) => {
+      if (e) e.stopPropagation();
+      if (dismissed) return;
+      dismissToast();
+      if (typeof opts.onClick === "function") {
+        opts.onClick();
+      } else if (opts.target) {
+        navigateToNotificationTarget(opts.target);
+      }
+    };
+
+    toast.addEventListener("click", activateToast);
+    toast.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        activateToast(e);
+      }
+    });
+    toast.addEventListener("mouseenter", () => {
+      if (hideTimer) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+    });
+    toast.addEventListener("mouseleave", () => {
+      scheduleHide(2200);
+    });
+  }
+
+  toastContainer.appendChild(toast);
+  scheduleHide(displayMs);
 }
 
-export function showSystemNotification(title, body, tag = "diary-update") {
+export function showSystemNotification(title, body, tag = "diary-update", options = {}) {
   if (!("Notification" in window) || Notification.permission !== "granted") {
     return;
   }
+
+  const opts = options && typeof options === "object" ? options : {};
+  const target = opts.target || null;
+  const targetUrl = buildNotificationUrl(target);
 
   try {
     const notification = new Notification(title, {
@@ -424,14 +809,34 @@ export function showSystemNotification(title, body, tag = "diary-update") {
       icon: "icons/icon-192.png",
       badge: "icons/icon-192.png",
       tag: tag || "diary-update",
+      data: { url: targetUrl, tag: tag || "diary-update" },
     });
 
     notification.onclick = () => {
       window.focus();
       notification.close();
+      if (typeof opts.onClick === "function") {
+        opts.onClick();
+      } else if (target) {
+        navigateToNotificationTarget(target);
+      }
     };
   } catch (err) {
-    console.warn("[notify] 시스템 알림 발생 실패:", err);
+    if (swRegistration && typeof swRegistration.showNotification === "function") {
+      swRegistration
+        .showNotification(title, {
+          body,
+          icon: "icons/icon-192.png",
+          badge: "icons/icon-192.png",
+          tag: tag || "diary-update",
+          data: { url: targetUrl, tag: tag || "diary-update" },
+        })
+        .catch((swErr) => {
+          console.warn("[notify] SW 시스템 알림 폴백 실패:", swErr);
+        });
+    } else {
+      console.warn("[notify] 시스템 알림 발생 실패:", err);
+    }
   }
 }
 
@@ -442,6 +847,8 @@ export async function sendPushToPartner({
   privateMessage = "새로운 소식이 도착했습니다.",
   targetTokens = null,
   tag = "diary-update",
+  target = null,
+  url = null,
 }) {
   if (!PUSH_PROXY_URL) return;
 
@@ -463,6 +870,7 @@ export async function sendPushToPartner({
 
   const finalTitle = allowPreview ? title : privateTitle || "💌 류이어리";
   const finalMessage = allowPreview ? message : privateMessage || "새로운 소식이 도착했습니다.";
+  const targetUrl = url || buildNotificationUrl(target);
 
   const headers = { "Content-Type": "application/json" };
   const idToken = await getCurrentUserIdToken();
@@ -477,7 +885,7 @@ export async function sendPushToPartner({
       tokens,
       title: finalTitle,
       message: finalMessage,
-      url: getAppBaseUrl(),
+      url: targetUrl,
       tag: tag || "diary-update",
     }),
   });
@@ -772,7 +1180,7 @@ function renderNotificationDropdown() {
       li.classList.add("read");
 
       if (notifDropdown) notifDropdown.hidden = true;
-      scrollToNotificationTarget(item);
+      navigateToNotificationTarget(item);
     };
 
     li.addEventListener("click", onSelect);
@@ -787,34 +1195,145 @@ function renderNotificationDropdown() {
   }
 }
 
-function scrollToNotificationTarget(item) {
+function markNotificationTargetRead(item) {
+  if (!item || typeof item !== "object") return;
+  ensureReadIdsLoaded();
+  let changed = false;
+
+  const markId = (id) => {
+    if (id && !readNotificationIds.has(id)) {
+      readNotificationIds.add(id);
+      changed = true;
+    }
+  };
+
+  if (item.notifId) markId(item.notifId);
+  if (item.id) markId(item.id);
+
+  if (!changed) {
+    const items = getNotificationItems();
+    if (item.type === "question-answer" && item.docId) {
+      items.forEach((n) => {
+        if (n.type === "question-answer" && n.docId === item.docId) markId(n.id);
+      });
+    } else if (item.type === "reaction" && item.entryId) {
+      items.forEach((n) => {
+        if (n.id.startsWith(`reaction-${item.entryId}-`)) markId(n.id);
+      });
+    } else if (item.type === "dday") {
+      items.forEach((n) => {
+        if (n.type === "dday") markId(n.id);
+      });
+    }
+  }
+
+  if (changed) {
+    saveReadNotificationIds();
+    updateNotificationBadge();
+    if (notifDropdown && !notifDropdown.hidden) {
+      renderNotificationDropdown();
+    }
+  }
+}
+
+export function navigateToNotificationTarget(item) {
+  if (!item || typeof item !== "object") return;
+
+  if (!isTargetReadyToExecute(item)) {
+    queuePendingNotificationTarget(item);
+    return;
+  }
+
+  stopTitleBlink();
+  markNotificationTargetRead(item);
+
+  if (notifDropdown && !notifDropdown.hidden) {
+    notifDropdown.hidden = true;
+    if (notifBellBtn) notifBellBtn.setAttribute("aria-expanded", "false");
+  }
+  closeNonLockedModals();
+
+  if (item.type === "notif-center") {
+    if (notifDropdown && notifBellBtn) {
+      notifDropdown.hidden = false;
+      notifBellBtn.setAttribute("aria-expanded", "true");
+      renderNotificationDropdown();
+      refreshPushStatus();
+    }
+    return;
+  }
+
   if (item.type === "dday") {
     openDdayModal();
     return;
   }
 
+  if (item.type === "report") {
+    window.dispatchEvent(
+      new CustomEvent("diary:open-report", {
+        detail: { year: item.year || null, month: item.month || null },
+      })
+    );
+    return;
+  }
+
+  if (item.type === "notice") {
+    window.dispatchEvent(
+      new CustomEvent("diary:reveal-notice", {
+        detail: { noticeId: item.noticeId || null },
+      })
+    );
+    return;
+  }
+
+  if (item.type === "nudge") {
+    window.dispatchEvent(
+      new CustomEvent("diary:open-nudge", {
+        detail: { nudgeType: item.nudgeType || "free" },
+      })
+    );
+    return;
+  }
+
   if (item.type === "question-answer" || item.type === "question-comment") {
     window.dispatchEvent(new CustomEvent("diary:switch-tab", { detail: { mode: "question" } }));
+    const targetId =
+      item.targetId ||
+      (item.type === "question-comment" && item.commentId
+        ? `dq-comment-item-${item.commentId}`
+        : "dq-answers-wrap");
     setTimeout(() => {
-      if (item.docId) {
-        window.dispatchEvent(
-          new CustomEvent("diary:open-question", {
-            detail: { docId: item.docId, targetId: item.targetId },
-          })
-        );
-      }
+      window.dispatchEvent(
+        new CustomEvent("diary:open-question", {
+          detail: {
+            docId: item.docId || null,
+            targetId,
+          },
+        })
+      );
     }, 120);
     return;
   }
 
-  // 일기·댓글·리액션 알림: 피드 탭으로 전환 후 필터/페이징 자동 확장 탐색
+  // 일기·댓글·답글·공감 리액션 알림: 피드 탭으로 전환 후 필터/페이징 자동 확장 탐색
   window.dispatchEvent(new CustomEvent("diary:switch-tab", { detail: { mode: "feed" } }));
+  if (!item.entryId) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  const targetId =
+    item.targetId ||
+    (item.type === "comment" && item.commentId
+      ? `comment-${item.commentId}`
+      : `entry-${item.entryId}`);
+
   setTimeout(() => {
     window.dispatchEvent(
       new CustomEvent("diary:reveal-entry", {
         detail: {
           entryId: item.entryId,
-          targetId: item.targetId,
+          targetId,
           onNotFound: () => {
             showToastNotification("해당 글 또는 댓글을 찾을 수 없습니다.", "🔍");
           },
@@ -849,26 +1368,75 @@ export function checkNewUpdates(entries) {
     entries.forEach((e) => {
       knownEntryIds.add(e.id);
       (e.comments || []).forEach((c) => knownCommentIds.add(c.id));
+      if (e.reactions && typeof e.reactions === "object") {
+        Object.entries(e.reactions).forEach(([emoji, uids]) => {
+          if (!Array.isArray(uids)) return;
+          uids.forEach((rUid) => {
+            if (rUid) knownReactionKeys.add(`${e.id}:${emoji}:${rUid}`);
+          });
+        });
+      }
     });
+    hasLoadedEntriesForNotify = true;
     updateNotificationBadge();
+    flushPendingNotificationTarget();
     return;
   }
 
   entries.forEach((entry) => {
+    const entryUid = entry.uid || entry.authorUid;
+    const isMyEntry = isMyContent(entry);
+
     if (!knownEntryIds.has(entry.id)) {
       knownEntryIds.add(entry.id);
-
-      const entryUid = entry.uid || entry.authorUid;
-      const isMyEntry = isMyContent(entry);
 
       if (currentUser && !isMyEntry && entry.createdAt > appStartTime - 5000) {
         const authorName = getUserDisplayName(entryUid, entry.author || "상대방");
         const body = `${authorName}님이 새 일기를 남겼습니다.`;
 
         lastFirestoreNotifTime = Date.now();
-        showToastNotification(body, "💌");
+        showToastNotification(body, "💌", {
+          target: {
+            type: "entry",
+            entryId: entry.id,
+            targetId: `entry-${entry.id}`,
+            notifId: `entry-${entry.id}`,
+          },
+        });
         startTitleBlink("새 일기가 도착했습니다!");
       }
+    }
+
+    if (currentUser && isMyEntry && entry.reactions && typeof entry.reactions === "object") {
+      Object.entries(entry.reactions).forEach(([emoji, uids]) => {
+        if (!Array.isArray(uids)) return;
+        uids.forEach((rUid) => {
+          if (!rUid) return;
+          const rKey = `${entry.id}:${emoji}:${rUid}`;
+          if (!knownReactionKeys.has(rKey)) {
+            knownReactionKeys.add(rKey);
+            const reactionTs =
+              Number(entry.reactionTimestamps?.[`${emoji}_${rUid}`]) ||
+              entry.updatedAt ||
+              0;
+            if (rUid !== currentUser.uid && reactionTs > appStartTime - 5000) {
+              const reactorName = getUserDisplayName(rUid, "상대방");
+              const titleText = (entry.title || "일기").slice(0, 16);
+              const body = `${reactorName}님이 '${titleText}' 일기에 ${emoji} 공감을 남겼습니다.`;
+              lastFirestoreNotifTime = Date.now();
+              showToastNotification(body, emoji, {
+                target: {
+                  type: "reaction",
+                  entryId: entry.id,
+                  targetId: `entry-${entry.id}`,
+                  notifId: `reaction-${entry.id}-${emoji}-${rUid}`,
+                },
+              });
+              startTitleBlink("새 공감이 도착했습니다!");
+            }
+          }
+        });
+      });
     }
 
     (entry.comments || []).forEach((comment) => {
@@ -883,17 +1451,27 @@ export function checkNewUpdates(entries) {
           const body = `${commentAuthor}: ${comment.text.substring(0, 30)}${comment.text.length > 30 ? "..." : ""}`;
 
           lastFirestoreNotifTime = Date.now();
-          showToastNotification(body, "💌");
+          showToastNotification(body, "💬", {
+            target: {
+              type: "comment",
+              entryId: entry.id,
+              commentId: comment.id,
+              targetId: `comment-${comment.id}`,
+              notifId: `comment-${comment.id}`,
+            },
+          });
           startTitleBlink("새 댓글이 도착했습니다!");
         }
       }
     });
   });
 
+  hasLoadedEntriesForNotify = true;
   updateNotificationBadge();
   if (notifDropdown && !notifDropdown.hidden) {
     renderNotificationDropdown();
   }
+  flushPendingNotificationTarget();
 }
 
 export function updateQuestionNotifications(qDocs) {
@@ -908,7 +1486,9 @@ export function updateQuestionNotifications(qDocs) {
       Object.keys(answers).forEach((uid) => knownQuestionAnsKeys.add(`${qd.id}-${uid}`));
       (qd.comments || []).forEach((c) => knownQuestionCommentKeys.add(`${qd.id}-${c.id}`));
     });
+    hasLoadedQuestionsForNotify = true;
     updateNotificationBadge();
+    flushPendingNotificationTarget();
     return;
   }
 
@@ -925,7 +1505,14 @@ export function updateQuestionNotifications(qDocs) {
           const authorName = getUserDisplayName(ansUid, ansData.author || "상대방");
           const body = `${authorName}님이 '${badgeText}' 문답에 답변을 등록했습니다.`;
           lastFirestoreNotifTime = Date.now();
-          showToastNotification(body, "💌");
+          showToastNotification(body, "💌", {
+            target: {
+              type: "question-answer",
+              docId: qd.id,
+              targetId: "dq-answers-wrap",
+              notifId: `dq-ans-${qd.id}-${ansUid}`,
+            },
+          });
           startTitleBlink("새 문답 답변이 도착했습니다!");
         }
       }
@@ -940,20 +1527,32 @@ export function updateQuestionNotifications(qDocs) {
           const preview = comment.text.substring(0, 30);
           const body = `${authorName}: "${preview}${comment.text.length > 30 ? "..." : ""}"`;
           lastFirestoreNotifTime = Date.now();
-          showToastNotification(body, "💬");
+          showToastNotification(body, "💬", {
+            target: {
+              type: "question-comment",
+              docId: qd.id,
+              commentId: comment.id,
+              targetId: `dq-comment-item-${comment.id}`,
+              notifId: `dq-comment-${qd.id}-${comment.id}`,
+            },
+          });
           startTitleBlink("새 한마디가 도착했습니다!");
         }
       }
     });
   });
 
+  hasLoadedQuestionsForNotify = true;
   updateNotificationBadge();
   if (notifDropdown && !notifDropdown.hidden) {
     renderNotificationDropdown();
   }
+  flushPendingNotificationTarget();
 }
 
 export function initNotify() {
+  captureInitialNotificationFromUrl();
+  bindServiceWorkerMessageBridge();
   ensureFcm();
 
   if (notifBellBtn && notifDropdown) {
@@ -1029,9 +1628,10 @@ export function checkTodayMilestoneNotifications() {
 
       const title = "🎉 기념일 알림";
       const body = `오늘은 [${ms.title}]입니다! 💕`;
+      const ddayTarget = { type: "dday", notifId: `dday-milestone-${todayStr}-${ms.id}` };
 
-      showToastNotification(body, ms.icon || "💖");
-      showSystemNotification(title, body, "diary-dday");
+      showToastNotification(body, ms.icon || "💖", { target: ddayTarget });
+      showSystemNotification(title, body, "diary-dday", { target: ddayTarget });
       startTitleBlink(body);
     }
   });
@@ -1056,8 +1656,12 @@ export function checkTodayMilestoneNotifications() {
       } catch {
         // 무시
       }
-      showToastNotification(eventTitle, item.icon || "💖");
-      showSystemNotification("🗓️ 일정 알림", eventTitle, "diary-dday");
+      const ddayTarget = {
+        type: "dday",
+        notifId: type === "birthday" ? `dday-bday-${todayStr}-${item.id}` : `dday-event-${todayStr}-${item.id}`,
+      };
+      showToastNotification(eventTitle, item.icon || "💖", { target: ddayTarget });
+      showSystemNotification("🗓️ 일정 알림", eventTitle, "diary-dday", { target: ddayTarget });
       startTitleBlink(eventTitle);
     }
   });

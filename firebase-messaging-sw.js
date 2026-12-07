@@ -2,10 +2,7 @@
 // firebase-messaging-sw.js - FCM 백그라운드 푸시 + PWA 오프라인 앱 셸 서비스 워커
 // =========================================================
 
-importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging-compat.js");
-
-const APP_CACHE_NAME = "ryudiary-shell-v4-11";
+const APP_CACHE_NAME = "ryudiary-shell-v4-12";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -39,6 +36,117 @@ const SHELL_ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
 ];
+
+// 포커스 복귀 직후 초기화 중이던 클라이언트가 메시지를 놓치지 않도록 짧게 보관
+let pendingFocusedClick = null;
+const PENDING_CLICK_TTL_MS = 15000;
+
+function getDefaultAppUrl() {
+  return self.registration?.scope || `${self.location.origin}/`;
+}
+
+function extractNotificationMeta(notification) {
+  const data = notification?.data || {};
+  const fcmMsg = data.FCM_MSG || {};
+  const tag =
+    notification?.tag ||
+    data.tag ||
+    fcmMsg.data?.tag ||
+    fcmMsg.notification?.tag ||
+    "";
+
+  const rawUrl =
+    data.url ||
+    fcmMsg.data?.url ||
+    fcmMsg.fcmOptions?.link ||
+    fcmMsg.notification?.click_action ||
+    getDefaultAppUrl();
+
+  let targetUrl = getDefaultAppUrl();
+  try {
+    const parsed = new URL(rawUrl, self.location.origin);
+    if (parsed.origin === self.location.origin) {
+      if (!parsed.searchParams.has("notif") && tag && tag !== "diary-update") {
+        parsed.searchParams.set("notifTag", tag);
+      }
+      targetUrl = parsed.href;
+    }
+  } catch {
+    // 잘못된 URL은 앱 기본 경로로 안전 폴백
+  }
+
+  return { url: targetUrl, tag };
+}
+
+// ★ Firebase Messaging SDK 내부 notificationclick 리스너보다 먼저 등록해
+//   동일 출처 기존 PWA 창 재사용 + 딥링크 메시지 전달을 우선 처리합니다.
+self.addEventListener("notificationclick", (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
+
+  const { url: urlToOpen, tag } = extractNotificationMeta(event.notification);
+  const clickId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  event.waitUntil(
+    (async () => {
+      const clientList = await clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+
+      const sameOriginClients = clientList
+        .filter((c) => typeof c.url === "string" && c.url.startsWith(self.location.origin))
+        .sort((a, b) => {
+          if (a.focused !== b.focused) return a.focused ? -1 : 1;
+          if (a.visibilityState !== b.visibilityState) {
+            return a.visibilityState === "visible" ? -1 : 1;
+          }
+          return 0;
+        });
+
+      for (const client of sameOriginClients) {
+        try {
+          if ("focus" in client) {
+            await client.focus();
+          }
+          pendingFocusedClick = { url: urlToOpen, tag, clickId, ts: Date.now() };
+          client.postMessage({
+            type: "diary:notification-click",
+            url: urlToOpen,
+            tag,
+            clickId,
+          });
+          return;
+        } catch {
+          // iOS PWA 등에서 해제된 창 포커스 실패 시 다음 창 또는 openWindow로 폴백
+        }
+      }
+
+      pendingFocusedClick = null;
+      if (clients.openWindow) {
+        return clients.openWindow(urlToOpen);
+      }
+    })()
+  );
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "diary:sw-check-pending") return;
+  if (!pendingFocusedClick) return;
+
+  const isFresh = Date.now() - pendingFocusedClick.ts <= PENDING_CLICK_TTL_MS;
+  const payload = pendingFocusedClick;
+  pendingFocusedClick = null;
+
+  if (isFresh && event.source && typeof event.source.postMessage === "function") {
+    event.source.postMessage({
+      type: "diary:notification-click",
+      url: payload.url,
+      tag: payload.tag,
+      clickId: payload.clickId,
+    });
+  }
+});
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -96,6 +204,9 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
+importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging-compat.js");
+
 firebase.initializeApp({
   apiKey: "AIzaSyDJ_xp-Ahc4NbzPRPqdCd57E1Ai0Xjn7Ro",
   authDomain: "ryuwithagree.firebaseapp.com",
@@ -106,10 +217,6 @@ firebase.initializeApp({
 });
 
 const messaging = firebase.messaging();
-
-function getDefaultAppUrl() {
-  return self.registration?.scope || "/";
-}
 
 messaging.onBackgroundMessage((payload) => {
   if (payload.notification) {
@@ -132,23 +239,4 @@ messaging.onBackgroundMessage((payload) => {
   };
 
   self.registration.showNotification(title, options);
-});
-
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const scopeUrl = getDefaultAppUrl();
-  const urlToOpen = event.notification.data?.url || scopeUrl;
-
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {
-      for (const client of clientList) {
-        if (client.url.startsWith(self.location.origin) && "focus" in client) {
-          return client.focus();
-        }
-      }
-      if (clients.openWindow) {
-        return clients.openWindow(urlToOpen);
-      }
-    })
-  );
 });

@@ -566,6 +566,7 @@ async function onSave() {
           privateTitle: "💌 류이어리",
           privateMessage: "새 일기가 등록되었습니다.",
           tag: "diary-entry",
+          target: writeResult?.id ? { type: "entry", entryId: writeResult.id } : { type: "entry" },
         }).catch(() => {});
       }
     }

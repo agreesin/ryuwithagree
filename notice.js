@@ -11,7 +11,12 @@ import {
 } from "./store.js";
 import { getCurrentUser, getUserDisplayName } from "./state.js";
 import { showError, showConfirmDialog, UI_ICONS } from "./ui.js";
-import { sendPushToPartner, showToastNotification } from "./notify.js";
+import {
+  sendPushToPartner,
+  showToastNotification,
+  markFirestoreNotifHandled,
+  notifyNoticesLoaded,
+} from "./notify.js";
 
 const STORAGE_KEY_NOTICE_FOLDED = "diary_notice_folded";
 
@@ -31,6 +36,9 @@ let editingNoticeId = null;
 let latestNotices = [];
 let isFolded = readInitialFoldState();
 let unsubscribeNotices = null;
+let isInitialNoticesLoad = true;
+const knownNoticeIds = new Set();
+const noticeStartTime = Date.now();
 
 function readInitialFoldState() {
   try {
@@ -94,9 +102,34 @@ function renderNotices(notices) {
   const currentUser = getCurrentUser();
   const isLoggedIn = Boolean(currentUser);
 
+  if (isInitialNoticesLoad) {
+    isInitialNoticesLoad = false;
+    latestNotices.forEach((n) => {
+      if (n?.id) knownNoticeIds.add(n.id);
+    });
+  } else {
+    latestNotices.forEach((n) => {
+      if (!n?.id || knownNoticeIds.has(n.id)) return;
+      knownNoticeIds.add(n.id);
+      if (currentUser && n.uid !== currentUser.uid && (n.createdAt || 0) > noticeStartTime - 5000) {
+        const preview = String(n.text || "").split("\n")[0].trim();
+        const shortText = preview.length > 26 ? `${preview.slice(0, 26)}...` : preview;
+        markFirestoreNotifHandled();
+        showToastNotification(
+          shortText ? `새 공지: ${shortText}` : "새 공지사항이 등록되었습니다.",
+          "📢",
+          { target: { type: "notice", noticeId: n.id } }
+        );
+      }
+    });
+  }
+
   for (const notice of latestNotices) {
     const item = document.createElement("li");
     item.className = "notice-item";
+    if (notice.id) {
+      item.id = `notice-${notice.id}`;
+    }
 
     const contentDiv = document.createElement("div");
     contentDiv.className = "notice-item-content";
@@ -178,6 +211,8 @@ function renderNotices(notices) {
     item.appendChild(controlsDiv);
     noticeList.appendChild(item);
   }
+
+  notifyNoticesLoaded();
 }
 
 /**
@@ -204,6 +239,8 @@ export function stopNoticeSubscription() {
     unsubscribeNotices = null;
   }
   latestNotices = [];
+  isInitialNoticesLoad = true;
+  knownNoticeIds.clear();
   if (noticeList) noticeList.innerHTML = "";
   if (noticeCount) noticeCount.textContent = "";
   if (noticePreview) noticePreview.hidden = true;
@@ -273,12 +310,13 @@ export function initNotices() {
           await updateNotice(editingNoticeId, text);
           showToastNotification("공지사항이 수정되었습니다.", "📢");
         } else {
-          await addNotice(text);
+          const res = await addNotice(text);
           showToastNotification("공지사항이 등록되었습니다.", "📢");
           sendPushToPartner({
             title: "📢 류이어리 새 공지",
             message: "새 공지사항이 등록되었습니다.",
             tag: "diary-notice",
+            target: res?.id ? { type: "notice", noticeId: res.id } : { type: "notice" },
           }).catch(() => {});
         }
 
@@ -293,4 +331,22 @@ export function initNotices() {
       }
     });
   }
+
+  window.addEventListener("diary:reveal-notice", (e) => {
+    const noticeId = e.detail?.noticeId || null;
+    if (isFolded) {
+      isFolded = false;
+      applyFoldState();
+    }
+    setTimeout(() => {
+      const targetEl =
+        (noticeId && document.getElementById(`notice-${noticeId}`)) || noticeArea;
+      if (!targetEl) return;
+      targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      targetEl.classList.remove("highlight-flash");
+      void targetEl.offsetWidth;
+      targetEl.classList.add("highlight-flash");
+      setTimeout(() => targetEl.classList.remove("highlight-flash"), 1800);
+    }, 80);
+  });
 }

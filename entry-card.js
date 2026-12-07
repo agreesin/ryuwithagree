@@ -92,6 +92,10 @@ function createReactionBar(entry) {
             privateTitle: "💌 류이어리",
             privateMessage: "새 반응이 도착했습니다.",
             tag: "diary-reaction",
+            target: {
+              type: "reaction",
+              entryId: entry.id,
+            },
           }).catch(() => {});
         }
       } catch (err) {
